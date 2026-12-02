@@ -40,16 +40,15 @@
 	 nothing - also SREG is preserved
  */
 
-FUNCTION __fp64_swapAB
 ENTRY __fp64_swapAB
-	push r0
-	push r1
-	_SWAPW rAE0, rBE0
-	_SWAPW rA0, rB0
-	_SWAPW rA2, rB2
-	_SWAPW rA4, rB4
-	_SWAPW rA6, rB6
-	pop r1
-	pop r0
+	push rA0
+	push rA1
+	_SWAPW rAE0, rBE0, rA0
+	_SWAPW rA2, rB2, rA0
+	_SWAPW rA4, rB4, rA0
+	_SWAPW rA6, rB6, rA0
+	X_movw rA0, rB0
+	pop rB1
+	pop rB0
 	ret
 ENDFUNC
