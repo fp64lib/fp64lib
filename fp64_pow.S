@@ -187,11 +187,10 @@ ENTRY_DOUBLE pow powl
 	; inserted here to keep other jumps in reach for rjmp
 .L_pow:
 	andi	rA7, 0x7f			; convert x to abs(x)
-	XCALL	_U(__fp64_pushB)
-	XCALL	_U(fp64_log)		; log(abs(x))
-	XCALL 	_U(__fp64_popB)
-	XCALL	_U(fp64_mul)		; log(abs(x))*y
-	XJMP	_U(fp64_exp)		; exp(log(abs(x)))*y = abs(x)^y
+	;; Use base 2 since it is faster and more exact.
+	XCALL	_U(fp64_log2)		; ld(|x|)
+	XCALL	_U(fp64_mul)		; ld(|x|) * y
+	XJMP	_U(fp64_exp2)		; 2 ^ (ld(|x|) * y) = |x| ^ y
 
 .L_mask:
 	; for 2^1 <= y < 2^4
@@ -262,7 +261,7 @@ ENTRY_DOUBLE pow powl
 	brne .L_nan					; if |y| has a fraction, then x^y is undefined
 
 	; so we have no fraction, now determine whether the number is odd or even
-	lsl rB7	   					; goto from the fraction to lower most bit of integer
+	lsl rB7	   					; go from the fraction to the LSBit of integer
 	brcs 3f						; we have to check the byte above
 
 	; the lower most byte to check is in rBE0
