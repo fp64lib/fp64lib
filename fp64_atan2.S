@@ -79,8 +79,9 @@
 FUNCTION fp64_atan2
 .L_inf_inf:
 	;; Both A and B are ±Inf: Turn them into ±1 and proceed as if finite.
-	ldi rAE1, hi8(0x3ff)		; turn expo A from 7ff (Inf) to 3ff (1.0)
-	ldi rBE1, hi8(0x3ff)		; turn expo B from 7ff (Inf) to 3ff (1.0)
+	ldi rAE1, 0					; set expo A to 0 = expo(1.0)
+	ldi rAE0, 0
+	X_movw rBE0, rAE0			; same for expo B
 	ldi rA6, 0x80				; mantissa A gets a leading 1
 	ldi rB6, 0x80				; mantissa B gets a leading 1
 	rjmp .L_finite				; proceed as if they were finite
@@ -98,22 +99,20 @@ FUNCTION fp64_atan2
 
 	; b C=1 Z=1: now either A is +/-Inf and B is any != NaN
 	;			  or A is 0 or finite and B is +/- Inf
-	XCALL _U(__fp64_pscA)
-	brne .L_0orPI		; case 3a-3d: A is finite, B is +/-Inf --> atan(A/B) = +0 or +PI
+	cpi rAE1, X_INF
+	brne .L_0orPI		; case 3a-3d: A finite, B = ±Inf --> return +0 or +PI
 
 	; case 3b&3c: A is +/-Inf, B is any != NaN
 	; is B also +/- Inf?
-	XCALL _U(__fp64_pscB)
-	brcs .L_inf_inf				; yes, case 3e: A = +/-Inf, B = +/-Inf
+	cpi rBE1, X_INF
+	breq .L_inf_inf				; yes, case 3e: A = ±Inf, B = ±Inf
 
-	; no: case 3c: A= +/- Inf, B is finite --> atan2(A,B) will be handled via atan(A/B)
-	sbrc rB7, 7					; is B negative?
-	subi rA7, 0x80				; yes: restore original sign of A
+	; case 3c: A = ±Inf, B finite --> atan2(A,B) will be handled via atan(A/B)
 	push rA7					; save sign of A
 	bst rA7, 7					; sign of result is depending on sign of y
 	mov r0, r1					; set indicator to 0x00 = add nothing
 	ori rA6, 0x80				; make +/-Inf a really big number
-	ori rB6, 0x80				; handle also the case of B == 0 or B being subnormal
+	ori rB6, 0x80				; handle also the case of B == 0 or B subnormal
 	rjmp .L_div
 
 	; cases 1a & 1b: A	or B  is NaN	--> atan2(A,B) == NaN
@@ -133,7 +132,6 @@ FUNCTION fp64_atan2
 	; case 2d: A is -0, B is -finite --> atan(A,B) == -PI
 	; case 3b: A is +finite, B is -Inf	  --> atan(A,B) == +PI
 	; case 3d: A is -finite, B is -Inf	  --> atan(A,B) == -PI
-	subi rA7, 0x80				; restore original sign of A
 	mov r0, rA7					; return 0 +/- PI, depending on sign of A
 	XCALL _U(__fp64_szero)		; only needed for 3b/3d: overwrite Inf with 0
 	ldi rB7, 0x80				; set indicator to "add PI"
@@ -154,17 +152,15 @@ ENTRY_DOUBLE atan2 atan2l
 	brcs .L_nf				; handle special cases A or B being non-finite
 	breq .L_0orPI			; check for case 2a-2d: A == 0
 .L_finite:
-	sbrc rB7, 7				; is B negative?
-	subi rA7, 0x80			; yes: restore original sign of A
 
-	XCALL _U(__fp64_isBzero)
-	brne .L_cmp				; check for cases 4-7
+	tst rB6
+	brmi .L_cmp				; B != 0: check for cases 4-7
 
-	; case 8a/b: A is finite, B is 0: atan(A/B)=atan(+/-INF)
+	; case 8a/b: A is finite, B is 0: atan(A/B) = atan(±Inf)
 	push rA7				; push sign of y
 	bst rA7, 7				; sign of y drives result
-	XCALL _U(__fp64_inf)	; B is 0 --> avoid division, go ahead with result = +/-INF
-	push r1					; push 0x00 as post processing indicator = add nothing
+	XCALL _U(__fp64_inf)	; B is 0 --> avoid division, go ahead with ±INF
+	push r1					; push 0x00 as post processing indicator = add 0
 	rjmp .L_atan
 
   ; compare absolute values
@@ -172,7 +168,7 @@ ENTRY_DOUBLE atan2 atan2l
 	XCALL _U(__fp64_cpcAB)
 	cpc rBE0, rAE0
 	cpc rBE1, rAE1
-	brlo 1f					; fabs(a) > fabs(B)
+	brlt 1f					; fabs(a) > fabs(B)
 
 	; cases 4&5: fabs(A) <= fabs(B) --> no swapping needed
 	mov r0, r1
@@ -188,15 +184,14 @@ ENTRY_DOUBLE atan2 atan2l
 							; r0 = 0x80 --> add PI
 							; r0 = 0x81 --> add PI/2
 	XCALL _U(__fp64_divdf3_pse)
-	brcs .L_atan
 	XCALL _U(__fp64_rpretA)
 .L_atan:
 	XCALL _U(fp64_atan)
-	pop rB7					; restore post processing indicator into now free rB7
-	pop r0					; restore sign of y into r0, as rA7 holds result of atan
+	pop rB7					; put post-processing indicator into now free rB7
+	pop r0					; r0.7 = sign(y), as rA7 holds result of atan
 
 	sbrc rB7, 7				; indicator >= 0x80?
-	rjmp .L_addPi			; yes, case 5-7, add +/- PI or +/- PI/2
+	rjmp .L_addPi			; yes, case 5-7, add ±PI or ±PI/2
 
 	; no: case 4, return atan(y/x)
 	XJMP _U(__fp64_popBret)		; restore registers and return
@@ -217,8 +212,7 @@ ENTRY_DOUBLE atan2 atan2l
 	; .byte 0x40, 0x09, 0x21, 0xfb, 0x54, 0x44, 0x2d, 0x18
 #define L_expPI 0x4009
 
-	; Load constant directly to avoid previously bogus address arithmetic.
-	; Thanks to sprintersb for raising issue #26
+	; Load constant directly to avoid annoying address arithmetic.
 
 	; firstly, load the correct exponent into ZL
 	ldi ZH, hi8(L_expPI2)
@@ -261,7 +255,7 @@ ENTRY_DOUBLE atan2 atan2l
 
 	push rB7					; save original sign of y
 	subi rB7, 0x80				; -atan(x/y) = atan(x/-y)
-	eor rB7, rA7				; T must reflext sign(A)^sign(B)
+	eor rB7, rA7				; T must reflect sign(A)^sign(B)
 	bst rB7, 7
 	eor rB7, rA7				; restore rB7
 	rjmp .L_div

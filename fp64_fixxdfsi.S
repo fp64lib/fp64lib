@@ -284,13 +284,12 @@ __fp64_fixxdfxi:
 	XCALL _U(__fp64_splitA)
 	brcs .L_err					; return 0 for NaN and +/-INF
 	breq .L_zr					; return 0 for 0, C = 0
+
 ENTRY __fp64_fixxdfxi_pse
 	tst rAE1
 	brmi .L_zr					; return 0 if exponent is < 0, C = 0
 
 	; A is finite and abs(x) > 0
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
 	tst rAE1
 	brne .L_err					; return 0 and error if exponent > 255
 	mov rAE1, rBE0

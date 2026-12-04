@@ -100,23 +100,25 @@ ENTRY __fp64_ftoa_nan
 	st Z+, r1
 	rjmp 21b				; return with C = 0, i.e. normal result
 
-/* char *__fp64_ftoa( float64_t x, uint8_t maxDigits, uint8_t expSep, int16_t *exp10 )
-   char *fp64_to_decimalExp( float64_t x, uint8_t maxDigits, uint8_t expSep, int16_t *exp10 )
+/* char* __fp64_ftoa( float64_t x, uint8_t maxDigits, uint8_t expSep, int16_t *exp10)
+   char* fp64_to_decimalExp( float64_t x, uint8_t maxDigits, uint8_t expSep, int16_t *exp10 )
 	converts a number to a string with maxDigits of significand
 	input:	rA7..rA0:	number x to convert in float64_t format
 			rB6:		maximum number of digits in significand
-						NOTE: this function supports conversion of up to 17 digits
-							  however, accuracy of IEEE754 is only 52 bit which is 15-16 decimal digits
+						NOTE: supported are conversion of up to 17 digits
+							  however, accuracy of IEEE754 is only 52 bit
+							  which is 15-16 decimal digits
 			rB4:		flag to store significand and exponent separately
-			rB2:		int16_t *Exp10 // if != NULL, store exponent base 10 here
+			rB2:		int16_t *Exp10 // if != NULL store exponent base 10 here
 	output: rA7..rA6	pointer to result, '\0' terminated C-string
 	modifies: rAE1.rAE0
 
-	WARNING: 	function returns a pointer to a static temporary scratch area which might be used
-				also for other functions. The returned string might become invalid/scrambled
-				if one of the other fp64_ functions will be called. So copy the result to some
-				other allocated memory that you have under control before calling further
-				fp64_ routines
+	WARNING: 	Function returns a pointer to a static temporary scratch area
+				which might be used also for other functions.  The returned
+				string might become invalid/scrambled if one of the other
+				fp64lib functions will be called.  So copy the result to some
+				other allocated memory that you have under control before
+				calling further fp64lib routines.
  */
 ENTRY   __fp64_ftoa
 ENTRY	fp64_to_decimalExp
@@ -142,11 +144,11 @@ ENTRY __fp64_ftoa_pse
 0:	st X+, rB7
 	adiw XL, 1					; leave room for '.'
 
-	; if(anz_dezimal_mantisse>17)
-	;	anz_dezimal_mantisse=17;
-	; if(anz_dezimal_mantisse<1)
-	; 	anz_dezimal_mantisse=1;
-	cpi rB6, MAX_SIGNIFICAND+1	; limit precision to maximal # of significand digits (17)
+	; if (anz_dezimal_mantisse > 17)
+	;	anz_dezimal_mantisse = 17;
+	; if (anz_dezimal_mantisse < 1)
+	; 	anz_dezimal_mantisse = 1;
+	cpi rB6, MAX_SIGNIFICAND+1	; limit precision to 17: max significand digits
 	brlo 1f
 	ldi rB6, MAX_SIGNIFICAND
 1:	cpi rB6, 1					; limit precision to be >= 1
@@ -156,10 +158,7 @@ ENTRY __fp64_ftoa_pse
 	sts .L_maxDigits2, rB6		; and original value
 	sts .L_bufp, XH				; and current pointer
 	sts .L_bufp+1, XL
-	sts .L_sepExp, rB4			; save flag for separating significand and mantissa
-
-	subi rAE0, 0xff
-	sbci rAE1, 0x03			; remove base from exponent
+	sts .L_sepExp, rB4			; flag for separating significand and mantissa
 
 	XCALL _U(__fp64_pushCB) ; save registers used by 10pown
 	XCALL _U(__fp64_pushA)	; save registers used by 10pown
@@ -167,7 +166,7 @@ ENTRY __fp64_ftoa_pse
 	push rExp2L				; save exponent of A
 	push rExp2H
 	XCALL _U(__fp64_getExp10r)	; and get log10 of A
-	; rcall __fp64_saveAB
+
 	push rExp10H
 	push rExp10L
 	neg rExp10H				;	exp10 = -exp10;
@@ -179,9 +178,9 @@ ENTRY __fp64_ftoa_pse
 
 	pop rB7
 	pop rB6					; restore exponent of A
-	; rcall __fp64_saveAB
+
 	add rExp2L, rB6
-	adc rExp2H, rB7			; exponent2 += exponent2 of 10^(-exp10) (result should be between 0 and 3)
+	adc rExp2H, rB7			; exponent2 += exponent2 of 10^(-exp10) in [0, 3]
 
 	; restore significand of A and expand it to 64 bit
 	clr rB0					; lowest 8 bits = 0
@@ -245,15 +244,13 @@ ENTRY __fp64_ftoa_pse
 
 	;	A <<= 1 + exp2
 	;   digit = A >> 63-exp2
-7:	add rA0, rA0
-	XCALL _U(__fp64_lslA1)
+7:	XCALL _U(__fp64_lslA)
 	rol rA7
 	rol r0				; highest bit of A now comes into r0
 	sbiw rExp2L, 1
 	brpl 7b
 						; at the end of the loop exp2 = -1
-8:
-	add r0, r1			; digit += '0'
+8:	add r0, r1			; digit += '0'
 	st Y+, r0			; TemporaryMemory[len++] = digit + '0'
 
 	rcall .L_nextDigit
@@ -286,7 +283,6 @@ ENTRY __fp64_ftoa_pse
 
 	; all previous digits where 9 (e.g. 999999)
 	; we have to round to 10 and increase the exponent
-	; rcall __fp64_saveAB
 	adiw rExp10L, 1
 	lds ZH, .L_maxDigits2
 	inc ZL					; TemporaryMemory[++i]='1';
@@ -296,8 +292,7 @@ ENTRY __fp64_ftoa_pse
 	dec ZH					;} until (i>=len)
 	brne 11b
 
-12:
-	pop YL					; restore pointer to last digit
+12:	pop YL					; restore pointer to last digit
 	pop YH
 
 .L_exp:	; add exponent to digit string
@@ -306,16 +301,14 @@ ENTRY __fp64_ftoa_pse
 	ldi rA7, '.'
 	sts __fp64_ftoabuf+2, rA7	; store the decimal point
 
-	clr r1						; restore some registers to confirm to libc conventions
-	lds r0, .L_sepExp			; do we have to separate significand and exponent
+	clr r1						; restore zero_reg to comply to GCC ABI
+	lds r0, .L_sepExp			; do we have to separate mantissa and exponent?
 	tst r0
 	breq 13f
 	st Y+, r1					; yes, terminate significand with '\0'
 
-13:
-	ldi rA7, 'E'
+13:	ldi rA7, 'E'
 	st Y+, rA7					; start exponent with 'E'
-	;rcall __fp64_saveAB
 
 	adiw rExp10L, 0
 	breq 14f					; if exponent > 0
@@ -340,8 +333,6 @@ ENTRY __fp64_ftoa_pse
 	X_movw ZL, rB2			; // if exp10 != NULL, store exponent base 10 here
 	adiw ZL, 0
 
-	; rcall __fp64_saveAB
-
 	breq .L_retn
 	st Z+, rExp10L
 	st Z+, rExp10H
@@ -355,7 +346,7 @@ ENTRY __fp64_ftoa_pse
 
 	brcs 99f
 	ld r24, X					; skip if first character is '+'
-	cpi r24, '-'				; '+' is 0x2b, '-' is 0x2d --> C is set when character is '+'
+	cpi r24, '-'				; '+' is 0x2b, '-' is 0x2d --> C = char == '+'
 	adc XL, r1
 	adc XH, r1
 99:
@@ -403,14 +394,15 @@ OBJECT .L_ftoa1.data
 ENDOBJ .L_ftoa1.data
 
 OBJECT .global __fp64_ftoabuf
-	.space 2+MAX_SIGNIFICAND+3+MAX_EXPONENT, 0	; max 26 bytes needed:
+	; max 26 bytes needed:
+	; 1 for sign
+	; 1 for leading digit
+	; 1 for decimal point '.'
+	; 16 for trailing digits
+	; 1 for optional terminating '\0' for significand
+	; 1 for 'E'
+	; 1 for sign of exponent
+	; 3 for exponent
+	; 1 for terminating character \0
+	.space 2 + MAX_SIGNIFICAND + 3 + MAX_EXPONENT, 0
 ENDOBJ __fp64_ftoabuf
-														; 1 for sign
-														; 1 for leading digit
-														; 1 for decimal point '.'
-														; 16 for trailing digits
-														; 1 for optional terminating '\0' for significand
-														; 1 for 'E'
-														; 1 for sign of exponent
-														; 3 for exponent
-														; 1 for terminating character \0

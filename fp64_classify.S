@@ -37,33 +37,32 @@
 	zero, subnormal, normal, infinite, and NAN.
 	The following cases apply:
 
-	case|	  x	   | result
-	----+----------+------------
-	  1 |	 NaN   | 1
-	  2 |  +/-Inf  | 2
-	  3 |  +/-0.0  | 0
-	  4 | <2^-1023 | 3
-	  5 |	 any   | 4
+	case|	  x	    | result
+	----+-----------+------------
+	  1 |	 NaN    | 1
+	  2 |  +/-Inf   | 2
+	  3 |  +/-0.0   | 0
+	  4 | subnormal | 3   0 < |x| < 2^-1022
+	  5 |  normal   | 4  oo > |x| ≥ 2^-1022
 */
 
-#define ret_lo r24
-#define ret_hi r25
 FUNCTION fp64_classify
 .L_nf:
-	ldi rA7, 1					; default for NaN
-	brne 1f						; x == NaN? Yes, return default value
-	ldi rA7, 2
-	rjmp 1f						; else return 2 for INF
+	ldi r24, 1
+	brne 0f						; return 1 for NaN
+	rjmp 1f						; return 2 for Inf
+
 ENTRY fp64_classify
 	XCALL	_U(__fp64_splitA)
 	brcs .L_nf					; NaN or Inf
-	mov rA7, r1
-	breq 1f						; return 0 for 0
-	ldi rA7, 3
-	sbrc rA6, 7					; subnormal ? --> bit 7 is not set
-	inc rA7						; no, return 3+1=4 for normal number
-1:	mov ret_lo, rA7				; get return value
-	ldi ret_hi, 0x00			; make sure high byte is cleared
-	ret
+	ldi r24, 0
+	breq 0f						; return 0 for 0
 
+	cpi  rAE0, lo8(-1022)		; smallest normal number is |x| = 2^-1022
+	sbci rAE1, hi8(-1022)		; if expo is smaller, it is subnormal
+	ldi r24, 3
+	brlt 0f						; return 3 for subnormal: expo < -1022
+1:	inc r24						; return 4 for normal,  2 for Inf
+0:	ldi r25, 0					; make sure high byte is cleared
+	ret
 ENDFUNC

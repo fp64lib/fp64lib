@@ -57,12 +57,9 @@ ENTRY fp64_sqrtf
 ENTRY_DOUBLE sqrt sqrtl
 	; split and check arg.
 	XCALL	_U(__fp64_splitA)
-	; call __fp64_saveA
 	brcs	0b		; !isfinite(A)
 	breq	.L_zr	; return 0 with original sign
 	brts	.L_NaN	; sqrt(negative) --> NaN
-
-	XCALL	_U(__fp64_norm2_non0) ; normalize in case A is subnormal
 
 	rcall __fp64_sqrt_pse		; call the internal worker routine
 
@@ -70,6 +67,9 @@ ENTRY_DOUBLE sqrt sqrtl
 
 
 ENTRY __fp64_sqrt_pse
+
+	sbrs rA6, 7
+	ret							; 0 --> 0
 
 #define	msk6	rA7
 #define msk5	rR5
@@ -80,21 +80,11 @@ ENTRY __fp64_sqrt_pse
 #define msk0	rBE0
 #define tv		r0
 
-	; exponent bias
-	subi rAE0, lo8(1023)
-	sbci rAE1, hi8(1023)
-
 	push msk5		; save temp registers
 	push msk4
 	push msk3
 	push msk2
-	push rB0
-	push rB1
-	push rB2
-	push rB3
-	push rB4
-	push rB5
-	push rB6
+	XCALL _U(__fp64_pushB)
 
 	ldi	msk6, 0x60	; Initial rotation mask   =
 					;	01100000.00000000...00000000
@@ -162,21 +152,11 @@ ENTRY __fp64_sqrt_pse
 	X_movw	rA4, rB4
 	mov	rA6, rB6
 
-	pop rB6
-	pop rB5
-	pop rB4
-	pop rB3
-	pop rB2
-	pop rB1
-	pop rB0
-
+	XCALL _U(__fp64_popB)
 	pop msk2			; restore temporarily used registers
 	pop msk3
 	pop msk4
 	pop msk5
-
-	subi	rAE0, lo8(-1023)	; adjust to exponent bias
-	sbci	rAE1, hi8(-1023)
 
 	ret
 ENDFUNC

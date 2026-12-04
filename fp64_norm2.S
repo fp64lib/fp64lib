@@ -36,9 +36,19 @@ ENTRY __fp64_norm2
 	XCALL _U(__fp64_cpc0A5)	; don't hang if mant = 0, return SEZ in that case.
 	cpc r1, rA6
 	breq 9f
-ENTRY __fp64_norm2_non0		; A[7] is known to be non-zero
+
 	tst rA6
-	rjmp 2f
+0:	brne 2f
+	sbiw rAE0, 8			; exponent -= 8
+	or  rA6, rA5			; mantissa <<= 8, set Z and N for next BRNE and BRPL
+	mov rA5, rA4
+	mov rA4, rA3
+	mov rA3, rA2
+	mov rA2, rA1
+	mov rA1, rA0
+	ldi rA0, 0
+	rjmp 0b
+
 1:	sbiw rAE0, 1			; exponent--
 	XCALL _U(__fp64_lslA)	; mantissa <<= 1
 2:	brpl	1b				; no: loop until mantissa starts with a leading 1

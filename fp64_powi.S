@@ -89,24 +89,11 @@ GCC_ENTRY __powidf2
 	XCALL _U(__fp64_pushB)
 	XCALL _U(__fp64_muldf3_pse)	; yes: Res *= X^2^k
 	XCALL _U(__fp64_popB)
-	brcs .L_finishA				;      overflow: finish with already packed A
 
 20:	sbiw YL, 0					; all bits consumed?
-	brne 25f					; no: continue bit loop
+	breq .L_pack_finishA		; yes
 
-	XCALL _U(__fp64_pretA)		; yes: pack and...
-
-.L_finishA:
-	.sbrc_callj Flags, 7		;      apply expo sign and...
-	XCALL _U(fp64_inverse)
-	bst Flags, 0				;      apply result sign
-	bld rA7, 7
-
-	pop YL						;      epilogue
-	pop YH
-	XJMP _U(__fp64_popBCret)
-
-25:	;; There are still expo bits.  Continue the loop.
+	;; There are still expo bits.  Continue the loop.
 	push Flags					; saves for square: Flags, AX
 	XCALL _U(__fp64_pushA)
 	push rAE0
@@ -114,15 +101,40 @@ GCC_ENTRY __powidf2
 	XCALL _U(__fp64_movABx)		; copy X^2^k from BX to AX
 
 	XCALL _U(__fp64_muldf3_pse)	; X^2^k -> (X^2^k)^2 = X^2^(k+1)
-	XCALL _U(__fp64_movBAx)		; move X^2^(k+1) to BX
-	pop rAE1					; restore rAE (unused in the C = 1 case)
+
+	set							; assume overflow / underflow
+	cpi rAE1, 6
+	brge 26f					; expo too big for IEEE --> overflow
+	cpi rAE1, -6
+	brlt 26f					; expo too small for IEEE --> underflow
+	clt							; T = 0 for no overflow / underflow
+
+26:	XCALL _U(__fp64_movBAx)		; move X^2^(k+1) to BX
+	pop rAE1					; restore rAE
 	pop rAE0
-	brcc 30f					; overflow?
-	XCALL _U(__fp64_popB)		; yes: get rid of 8 pushed A bytes
-	pop Flags					;      Flags we have
-	rjmp .L_finishA				;      finish with already packed A
-30:
-	XCALL _U(__fp64_popA)		; no: restores after square
+	XCALL _U(__fp64_popA)		; restores after square
 	pop Flags
-	rjmp .Loop					;     do them expo bits
+	brtc .Loop					; no exponent overflow --> do them expo bits
+
+	;; exponent signed overflow
+	mov  rAE1, rBE1
+	tst  rAE1
+	brmi 30f					; underflow --> set A = 0
+	tst Flags
+	brpl .L_pack_finishA		; powi expo ≥ 0 --> A is huge
+	cbr Flags, 0x80				; A is huge and powi expo < 0 --> set A = 0
+30:	clr rA6						; A = 0
+
+.L_pack_finishA:
+	XCALL _U(__fp64_pretA)		; pack
+
+.L_finishA:
+	.sbrc_callj Flags, 7		; apply powi expo sign
+	XCALL _U(fp64_inverse)
+	bst Flags, 0				; apply result sign
+	bld rA7, 7
+
+	pop YL						; epilogue
+	pop YH
+	XJMP _U(__fp64_popBCret)
 ENDFUNC

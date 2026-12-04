@@ -40,16 +40,15 @@
 ENTRY __fp64_ldb_1
 	;; +1.0 with 56 bits precision in unpacked format
 	;;        B7    B6    B5    B4    B3    B2    B1    B0    BE1   BE0
-	;; .byte  0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xff
+	;; .byte  0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   0,    0
 
 	;; Loading by hand is faster / smaller than __fp64_ldb_const.
-	ldi rBE0, lo8(0x03ff)
-	ldi rBE1, hi8(0x03ff)
+	ldi rBE0, 0
+	ldi rBE1, 0
 	ldi	rB7, 0x00
 	ldi rB6, 0x80
-	mov	rB5, rB7
-	mov	rB4, rB7
-	X_movw rB2, rB4
-	X_movw rB0, rB4
+	X_movw rB4, rBE0
+	X_movw rB2, rBE0
+	X_movw rB0, rBE0
 	ret
 ENDFUNC

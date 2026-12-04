@@ -75,11 +75,9 @@ ENTRY   fp64_cut_noninteger_fraction
 	brcs .L_NaN					; handle NaN and +/-INF
 	breq .L_zr					; case 4, 5: return 0 for 0
 
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
 	tst rAE1
 	brmi .L_zr					; 0 < |x| < 1, case 7, return 0
-	brne .L_ret				; |x| > 2^255, case 6, return x
+	brne .L_ret					; |x| > 2^255, case 6, return x
 	cpi rAE0, 52
 	brge .L_ret					; |x| >= 2^52, case 6, return x
 
@@ -89,7 +87,7 @@ ENTRY   fp64_cut_noninteger_fraction
 	ldi rA7, 0xff				; initial mask
 	ldi rAE1, 55				; counter = (52 digits + 3 safeguard digits) - exp2(x)
 	sub rAE1, rAE0				; as |x| < 2^52, this is always > 1
-	andi rAE1 ,0x07
+	andi rAE1, 0x07
 0:	breq 1f
 	lsl rA7
 	dec rAE1
@@ -151,8 +149,6 @@ ENTRY   fp64_cut_noninteger_fraction
 	pop rAE0
 
 .L_ret:
-	subi rAE0, lo8(-1023)		; add bias 1023
-	sbci rAE1, hi8(-1023)
 	XJMP _U(__fp64_pretA)		; pack and return x
 
 ENDFUNC
