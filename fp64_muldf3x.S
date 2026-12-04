@@ -63,58 +63,36 @@ FUNCTION __fp64_muldf3x
 	; 4	  |	0	  |	Inf	 |	NaN
 	; 5	  |	Inf	  |	!= 0 |	Inf
 	; 6	  |	!= 0  |	Inf	 |	Inf
-0:	brne	1f				; as NaN has priority, result will be NaN
+0:	brne	.L_nanp				; as NaN has priority, result will be NaN
 	; from  now on, neither A nor B are NaN
 	; so one or both are +Inf/-Inf
 	; check if one of them is 0
-	or rBE1, rBE0
-	or rBE1, rB6
-	or rBE1, rB5
-	or rBE1, rB4
-	or rBE1, rB3
-	or rBE1, rB2
-	or rBE1, rB1
-	or rBE1, rB0
-	breq 1f						; B = 0, A = +/-Inf --> A*B = NaN
-	or rAE1, rAE0				; B must be Inf, so now check A for 0
-	or rAE1, rA6
-	or rAE1, rA5
-	or rAE1, rA4
-	or rAE1, rA3
-	or rAE1, rA2
-	or rAE1, rA1
-	or rAE1, rA0
-	breq 1f						; A = 0, B = +/-Inf --> A*B = NaN
+	and rA6, rB6				; zero-ness is encoded in mantissa MSBit
+	brpl	.L_nanp				; one of A or B is 0
 	XJMP	_U(__fp64_infp)		; nonzero * Inf --> Inf (cases 5,6)
-1:	XJMP	_U(__fp64_nanp)		; 0 * Inf --> NaN (cases 3,4)
+.L_nanp:
+	XJMP	_U(__fp64_nanp)		; 0 * Inf --> NaN (cases 3,4)
 
-	; handle A*B = 0
-.L_szero:
-	clr		r1					; r1 may contain garbage, clear it and set Z=1 to indicate zero-result
-	XJMP	_U(__fp64_szero)
-
-	/*
-	fp64 __fp64_muldf3x( fp64 A, fp64 B )
+/*	fp64 __fp64_muldf3x( fp64 A, fp64 B )
 	fp64 fp64_mul( fp64 A, fp64 B )
 	Multiplies two 64-bit floating point numbers
 	and rounds result to a 64-bit floating point number
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A * B
-	*/
+*/
+
 ENTRY fp64_mul
 GCC_ENTRY __muldf3
 ENTRY   __fp64_muldf3x
 	XCALL _U(__fp64_pushB)
-	XCALL	_U(__fp64_split3)	; split A and B into exponent and mantissa
+	XCALL	_U(__fp64_split3)	; split A and B;  T = A.sign ^ B.sign
 	brcs	0b					; A or B is NaN and/or InF --> special result
 
 	rcall __fp64_muldf3_pse_pushpop5
 
 	XCALL _U(__fp64_popB)
-	brcs 3f						; overflow? result is already packed
 	XJMP _U(__fp64_rpretA)		; no, return with proper rounding, including carry
-3:	ret							; overflow, return already packed result +/-Inf
 
 
 /* Like __fp64_muldf3_pse from below, except that it saves / restores
@@ -159,28 +137,21 @@ ENTRY __fp64_muldf3_pse_pushpop5 ; post-split entry
 			all flags except T
 */
 
-.L_go_clc_ret:
-	rjmp .L_clc_ret
-
 ENTRY   __fp64_muldf3_pse		; post-split entry
 
-	;; Normalizing prior to the multiplication yields better results
-	;; when subnormals are involved.
-	XCALL _U(__fp64_norm2)		; normalize AX
-	breq  .L_go_clc_ret			; A = 0 --> A*B = 0
+	;; If either of A or B is zero, return 0.
+	mov r0, rB6
+	and r0, rA6
+	brmi 0f
+	clr rA6						; rA6.7 = 0
+	ret
 
-	XCALL _U(__fp64_swapAB)
-	mov rB7, rA7				; restore rB7 after swapAB
-	XCALL _U(__fp64_norm2)		; normalize BX
-	breq  .L_go_clc_ret			; B = 0 --> A*B = 0
-
-	; exponent(A*B) = exponent(A)+exponent(B)
-	; bias adjustment will be done later
+0:	; exponent(A*B) = exponent(A)+exponent(B)
 	add		rAE0, rBE0
 	adc 	rAE1, rBE1
 
 	; core algorithm for multiplication
-	; multiplication will be computed with 72 bit precision --> max error +/-1 LSB
+	; multiplication will be computed with 72 bit precision --> max error ±1 LSB
 #define MM0 rR6 /* r8 */
 #define MM1 rR5 /* r9 = 1 + MM0 */
 #define MM2 rR8 /* r6 */
@@ -427,79 +398,19 @@ ENTRY   __fp64_muldf3_pse		; post-split entry
 11:	clr __zero_reg__
 
 	;; Normalized result is in MM8.MM7.MM6.MM5.MM4.MM3.MM2.MM1.MM0
-	;; The added exponents were both biased with 1023, so we have to subtract
-	;; one bias again.  The implicit decimal point of the inputs is after
-	;; bit 7 of rA6 resp. rB6, but the implicit decimal point of the product
-	;; is atfer bit 6 of MM8, hence we have to multiply the result with 2.0
-	;; in order to account for that --> subtract only bias - 1.
-	subi rAE0, lo8(1023 - 1)	; subtract bias - 1
-	sbci rAE1, hi8(1023 - 1)
-	; rcall __fp64_saveMul
-	brmi	13f					; exponent negative --> denormal number / underflow
-	breq	15f		    		; exponent = 0 --> denormal number
+	;; The implicit decimal point of the inputs is after bit 7 of rA6 resp.
+	;; rB6, but the implicit decimal point of the product is after bit 6
+	;; of MM8, hence we have to multiply the result with 2.0.
+	adiw rAE0, 1
 
-	; result exponent > min ==> normalization is possible
-	; check for overflow
-	; rcall __fp64_saveMul
-	ldi rA6, hi8(0x7ff)			; check if exponent < 0x7ff
-	cpi rAE0,lo8(0x7ff)
-	cpc rAE1, rA6
-	brlo 15f					; everything ok, no overflow
-	;call __fp64_saveMul
-
-	; exponent >= 0x7ff --> overflow,
-111:
-	sec							; C = 1: error and returning of packed result
-	XJMP _U(__fp64_inf)
-
-	; underflow, cannot even be expressed as denormalized number --> return +/-0
-12: rcall .L_szero
-	clr rAE1					; does SEZ
-	clr rAE0
-	rjmp .L_clc_ret				; C=0, Z=1: return 0.0
-
-131: rcall 16f
-	rjmp 15f
-
-	; underflow with exponent < 0, check whether denormalization could work
-13:	cpi rAE0,lo8(-51)			; check if result could fit into remaining 52 bits
-	;call __fp64_saveMul
-	brlt 12b					; no --> return 0
-	cpi rAE1, 0xFF				; catch cases where exp(a)+exp(b)<-255
-	brne 12b
-
-	; mantissa >> -rAE0
-14:	rcall 16f					; mantissa >>= 1
-	adiw rAE0, 1				; exponent++
-	brmi 14b					; exponent still < 0
-	;call __fp64_saveMul
-
-	;; shift mantissa 3 bits to prepare for packing (topmost bit is discarded
-	;; as it is always 1, therefore only 3 shifts needed instead of 4)
-15: ; call __fp64_saveMul
 	mov rA6,MM8					; move result into A
 	X_movw rA4,MM6
 	X_movw rA2,MM4
 	X_movw rA0,MM2
 
 	or MM1, MM0					; are there any trailing bits set?
-	; rcall __fp64_saveAB
-	breq .L_clz_clc_ret
+	breq .L_ret
 	sbr rA0, 1 					; yes: set LSB to signal possible rounding
-.L_clz_clc_ret:
-	clz							; return result != 0
-.L_clc_ret:
-	clc							; C=0: return finite number
-	ret
-
-16:	lsr MM8						; mantissa >>= 1
-	ror MM7
-	ror MM6
-	ror MM5
-	ror MM4
-	ror MM3
-	ror MM2
-	ror MM1
-	ror MM0
+.L_ret:
 	ret
 ENDFUNC

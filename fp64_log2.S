@@ -81,8 +81,6 @@ ENTRY_DOUBLE log2 log2l
 	;; MiniMax polynomial with (x - 1) / (x + 1), so we
 	;; get exactly 0.
 
-	XCALL _U(__fp64_norm2_non0)	; non-zero: normalize if subnormal
-
 	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
 	push YH
 	push YL
@@ -90,16 +88,16 @@ ENTRY_DOUBLE log2 log2l
 	push rAE1					; save exponent of x
 	push rAE0
 
-	ldi rAE1, 0x03
-	ldi rAE0, 0xff				; normalize x to the range [1/sqrt2, sqrt2]
+	ldi rAE0, 0					; normalize x to the range [1/sqrt2, sqrt2]
 
 	cpi rA6, 0xb5				; x < sqrt2 = 1.414 = 0xb5 / 2**7 ?
 	brlo 22f					; yes --> x already normalized
-	sbiw rAE0, 1				; no, divide x by 2 and x is normalized
+	subi rAE0, 1				; no, divide x by 2 and x is normalized
 
-22:	push rAE0					; save exponent for normalization
+22: mov rAE1, rAE0				; rAE is 0 or -1
+	push rAE0					; save exponent for normalization
 
-	XCALL _U(__fp64_movCA)		; save x (lest rAE1, which is always 0x03)
+	XCALL _U(__fp64_movCA)		; save x (lest rAE1, which equals rAE0)
 	push rAE0
 
 	XCALL _U(__fp64_ldb_1)		; load B with 1.0
@@ -113,22 +111,17 @@ ENTRY_DOUBLE log2 log2l
 	push rAE1					; save exponent of x+1 on stack
 	push rAE0
 	mov	 rAE0, rBE0				; load exponent of x into A
-	ldi  rAE1, 0x03				; rematerialize
+	mov  rAE1, rBE0
 
 	XCALL _U(__fp64_ldb_1)		; load B with 1.0
-	clt
 	XCALL _U(__fp64_sub_pse)	; x - 1
-	bld rA7, 7					; save sign
 
 	XCALL _U(__fp64_movBC)		; restore b = x + 1
-	pop rBE0					; restore exponent of x+1
+	pop rBE0
 	pop rBE1
 
-	bst rA7, 7					; sign is sign of (x-1), as (x+1) is always > 0
-	tst rA6						; is x - 1 == 0?
-	breq 23f					; yes, (x-1) / (x+1) is 0
-	XCALL _U(__fp64_divdf3_pse)	; y = (x-1) / (x+1); divdf3_pse doesn't handle 0
-	bld rA7, 7
+	XCALL _U(__fp64_divdf3_pse)	; y = (x - 1) / (x + 1)
+	bld rA7, 7					; sign(y) = sign(x - 1)
 
 	LPMX_INIT XL, .L__tableArtanhq
 	XCALL _U(__fp64_powsodd)	; approximate ld(x) = y * L(y^2), L see below
@@ -145,7 +138,7 @@ ENTRY_DOUBLE log2 log2l
 
 10:	X_movw rA6, rBE0			; convert exponent-base to double
 	sub rA6, r0				    ; exponent - bias
-	sbci rA7, 0x03
+	sbc rA7, r0
 
 	XCALL _U(__fp64sssd_pse) 	; int16 as a double
 	bld rA7, 7
@@ -154,9 +147,6 @@ ENTRY_DOUBLE log2 log2l
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
-	mov r0, rB7					; T has to be sign(A) ^ sign(B)
-	eor r0, rA7
-	bst r0, 7
 	XCALL _U(__fp64_add_pse)	; ld(x * 2^n) = ld(x) + n
 
 99:	pop YL						; restore the used callee-saved registers

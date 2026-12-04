@@ -36,21 +36,6 @@
    float64_t fp64_scalbln (float64_t x, long n)
    fp64_scalbln behaves identical to fp64_ldexp() or fp64_scalbn,
    but can be called with n being of type long instead of int.
-
-   The fp64_ldexp() function returns the result of multiplying the
-   floating-point number x by 2 raised to the power n.
-  The following rules apply:
-
-	case|           x	        | result
-	----+-----------------------+------------
-	  1 |          NaN          | NaN
-	  2 |         +/-Inf        | +/- Inf
-	  3 |         +/-0.0	    | +/- 0.0
-	  4 | exponent(x)+n > 1023  | +/- Inf (Overflow)
-	  5 | exponent(x)+n <-1074  | +/- 0.0 (Underflow)
-	  6 | exponent(x)+n <-1023  | x*2^exp as subnormal number
-	  7 | exponent(x)+n >=-1023 | x*2^exp
-
  */
 
 #define S0  r14

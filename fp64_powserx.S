@@ -44,13 +44,12 @@
 	 for saving content of registers
 
    Input:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0,rAE1.rAE0	- an 'x' arg as float64_t_intern
-												  rA7 must contain sign of A
-     [RAMPZ.]XH.XL									- table address
+     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- x in expanded form with
+												  A7.7 = x.sign
+     [RAMPZ.]XH.XL								- table address
 
    Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0, rAE1.rAE0	- result, rA7 will contain sign of result
-
+     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0, rAE1.rAE0	- result in expanded form
  */
 
 #define	rcntr	r0
@@ -68,7 +67,6 @@ ENTRY __fp64_powser
 	sts .L_saveZ+0, ZL			; save pointer to table
 	sts .L_saveZ+1, ZH
 
-	; rcall __fp64_saveABC
 	pop ZH
 	pop ZL
 
@@ -86,42 +84,34 @@ ENTRY __fp64_powser
 	rjmp .L_monic
 
 .Loop:
-	XCALL _U(__fp64_movBC)		; restore x (was overwritten by loaded constants Cn)
+	XCALL _U(__fp64_movBC)		; restore x (was overwritten by loading Cn)
 	X_movw  rBE0, YL
 
-1:
-	push rcntr					; save counter
+1:	push rcntr					; save counter
 
-	mov r0, rB7					; sign of A*B = sign(A)^sign(B)
+	mov r0, rB7					; T = sign(A * B) = sign(A) ^ sign(B)
 	eor r0, rA7
-	bst r0,7
+	bst r0, 7
 
 	;; create x*Cn
 	;; 1st run: x*C3
 	;; 2nd run: (x*C3 + C2)*x
 	;; 3rd run: ((x*C3 + C2)*x + C1)*x
 	XCALL	_U(__fp64_muldf3_pse_pushpop5)
-
-	bld rA7, 7					; save sign of result
-	brcs .L_pop_ret				; C is set on overflow and result is already packed
+	bld rA7, 7
 
 	rcall .Load10
+
 .L_monic:
-	mov r0, rB7					; set sign for operation A+B or A-B = sign(A)^sign(B)
-	eor r0, rA7
-	bst r0,7
+	;; create x*Cn + Cn-1
+	;; 1st run: x*C3 + C2
+	;; 2nd run: (x*C3 + C2)*x + C1
+	;; 3rd run: ((x*C3 + C2)*x + C1)*x + C0
+	XCALL	_U(__fp64_add_pse)
 
-	XCALL	_U(__fp64_add_pse)	; create x*Cn + Cn-1 (1st run: x*C3 + C2, 2nd: (x*C3+C2)*x + C1, 3rd: ((x*C3+C2)*x+C1)*x + C0 )
-	bld rA7, 7					; save sign bit
-
-.L_pop_ret:
 	pop rcntr					; retrieve counter
-	brcs .L_ret					; C is set on overflow and result is already packed
-
 	dec	rcntr					; 1st Run: 3-->2, 2nd: 2-->1, 3rd 1-->0 = stop
 	brne	.Loop				; repeat until all constants processed
-
-.L_ret:
 	ret
 
 	; load an unpacked 10 byte number from program memory
@@ -141,16 +131,15 @@ ENTRY __fp64_powser
 	LPMX	rB2, Z+
 	LPMX	rB1, Z+
 	LPMX	rB0, Z+
-	;; The exponent is stored as int7_t with a bias of -1.  The fp64lib
-	;; expanded format uses an exponent bias of 1023, so the high byte
-	;; of the expanded exponent is 3 or 4 depending on whether the
-	;; loaded expo is negative or non-negative.
+
+	;; The exponent is stored as int7_t with a bias of 0, same
+	;; bias like used by fp64lib's expanded format.
 	LPMX	rBE0, Z+			; expo.lo | sign
 	asr		rBE0				; shift exponent into place, C = sign
 	sbc		rB7, rB7			; install sign
-	ldi		rBE1, 4				; expo.hi: bias -1 --> bias 1023
+	ldi		rBE1, 0				; expo.hi = sign-extend expo.lo
 	sbrc	rBE0, 7
-	ldi		rBE1, 3
+	ldi		rBE1, -1
 
 	sts .L_saveZ+0, ZL			; save post-incremented table pointer
 	sts .L_saveZ+1, ZH

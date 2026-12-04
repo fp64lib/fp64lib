@@ -160,9 +160,6 @@ ENTRY_DOUBLE cos cosl
 	X_movw rBE0, YL
 
 	sbr rA7, 0x80				; subtract the always positive product
-	mov	r0, rA7					; sequence always required prior to addition
-	eor r0, rB7
-	bst r0, 7					; addition needs T = sign(A^B)
 	XCALL _U(__fp64_add_pse)
 	bld rA7, 7
 
@@ -184,7 +181,6 @@ ENTRY_DOUBLE cos cosl
 
 	LPMX_INIT ZL, .L_n_pi2
 
-	ldi	rA3, 3					; expo.hi starts with expo.hi(pi/2) = 3
 	clr rA4						; clear the uint32_t result quot
 	clr rA5
 	X_movw rA6, rA4
@@ -196,10 +192,9 @@ ENTRY_DOUBLE cos cosl
 
 	cp  rA1, rB6				; n * pi/2 ≥ X ?  compare mant.hi
 	cpc rA2, rBE0				;                         expo.lo
-	cpc rA3, rBE1				;                         expo.hi
-	brsh .L_small_quot			; yes: rA4 equals x div pi/2
+	cpc r1,  rBE1				;                         expo.hi = 0
+	brge .L_small_quot			; yes: rA4 equals x div pi/2
 
-	ldi rA3, 4					; from now on we have expo.hi(n * pi/2) = 4
 	inc rA4						; ++n
 	rjmp .Loop
 
@@ -216,6 +211,7 @@ ENTRY_DOUBLE cos cosl
 
 	push rBE0					; convert to uint32_t
 	ldi rBE0, 32
+	clt
 	XJMP _U(__fp64_fixxdfxi_pse) ; A[4..7] = (uint32_t) AX
 
 .Ldb_pi2_lo:
@@ -247,20 +243,20 @@ ENDOBJ .L_sin
 OBJECT .L_n_pi2
 	;; Integral multiples of pi/2 truncated to 8 expanded mantissa bits
 	;; where only the low byte of the exponent is stored.
-	.byte 0xc9, /*0x03,*/0xff ; 1 * pi/2 = +1.57079632679489661351e+00
-	.byte 0xc9, /*0x04,*/0x00 ; 2 * pi/2 = +3.14159265358979322702e+00
-	.byte 0x96, /*0x04,*/0x01 ; 3 * pi/2 = +4.71238898038468989604e+00
-	.byte 0xc9, /*0x04,*/0x01 ; 4 * pi/2 = +6.28318530717958645404e+00
-	.byte 0xfb, /*0x04,*/0x01 ; 5 * pi/2 = +7.85398163397448312306e+00
-	.byte 0x96, /*0x04,*/0x02 ; 6 * pi/2 = +9.42477796076937979208e+00
-	.byte 0xaf, /*0x04,*/0x02 ; 7 * pi/2 = +1.09955742875642763501e+01
-	.byte 0xc9, /*0x04,*/0x02 ; 8 * pi/2 = +1.25663706143591729081e+01
-	.byte 0xe2, /*0x04,*/0x02 ; 9 * pi/2 = +1.41371669411540694661e+01
-	.byte 0xfb, /*0x04,*/0x02 ; 10 * pi/2 = +1.57079632679489662461e+01
+	.byte 0xc9, /*0x00,*/0x00 ; 1 * pi/2 = +1.57079632679489661351e+00
+	.byte 0xc9, /*0x00,*/0x01 ; 2 * pi/2 = +3.14159265358979322702e+00
+	.byte 0x96, /*0x00,*/0x02 ; 3 * pi/2 = +4.71238898038468989604e+00
+	.byte 0xc9, /*0x00,*/0x02 ; 4 * pi/2 = +6.28318530717958645404e+00
+	.byte 0xfb, /*0x00,*/0x02 ; 5 * pi/2 = +7.85398163397448312306e+00
+	.byte 0x96, /*0x00,*/0x03 ; 6 * pi/2 = +9.42477796076937979208e+00
+	.byte 0xaf, /*0x00,*/0x03 ; 7 * pi/2 = +1.09955742875642763501e+01
+	.byte 0xc9, /*0x00,*/0x03 ; 8 * pi/2 = +1.25663706143591729081e+01
+	.byte 0xe2, /*0x00,*/0x03 ; 9 * pi/2 = +1.41371669411540694661e+01
+	.byte 0xfb, /*0x00,*/0x03 ; 10 * pi/2 = +1.57079632679489662461e+01
 	.byte 0 ; end of table
 ENDOBJ .L_n_pi2
 
 OBJECT .L_pi2_lo
 	;; π/2 - pi2_hi48
-	.byte 0x00, 0xc2,0x34,0xc4,0xc6,0x62,0x8b,0x81, 0x03,0xcf ; +5.39030285815811906672e-15 = +0x1.8469898cc51702p-48
+	.byte 0x00, 0xc2,0x34,0xc4,0xc6,0x62,0x8b,0x81, 0xff,0xd0 ; +5.39030285815811906672e-15 = +0x1.8469898cc51702p-48
 ENDOBJ .L_pi2_lo

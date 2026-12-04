@@ -66,12 +66,13 @@ FUNCTION fp64_to_string
 				fp64__ routines
 */
 #define		rPrec	rB7			// precision for call to f_to_decimalExp
-#define 	rNrd	rB6			// number of digits available, at start max_chars
+#define 	rNrd	rB6			// # of digits available, at start max_chars
 #define		rFlags	rB5			// flags: below1, above1, ...
 #undef 		rZero
-#define		rZero	rB4			// max_zeroes, use "s0.mmmmmm" when result has less than this # of 0s
-#define		fBelow1	0			// bit 0 of rFlags is set if |x| < 1
-#define		fAbove1	1			// bit 1 of rFlags is set if log10(|x|)<max_chars
+#define		rZero	rB4			// max_zeroes, use "s0.mmmmmm" when result
+								// has less than this # of 0s
+#define		fBelow1	0			// rFlags.0 is set if |x| < 1
+#define		fAbove1	1			// rFlags.1 is set if log10(|x|) < max_chars
 #define		fSign	7			// bit 1 of rFlags
 
 .L_nan:	; handle NaN and Inf
@@ -108,7 +109,6 @@ ENTRY   fp64_to_string
 	breq .L_zero
 
 .L_sign:	; sign is stored in T flag
-	; rcall __fp64_saveAB
 	brtc 1f
 	dec rNrd					; nrd = sign ? max_nr_chars-1 : max_nr_chars;
 1:	bld rFlags,fSign			; save sign
@@ -150,22 +150,17 @@ ENTRY   fp64_to_string
 	bst rFlags, fSign			; restore sign
 
 	; check for |x| < 1 --> representation "s0.mmmmmm" without exponent
-	cpi rAE1, 0x3				; if( exp2 < 0 ) {
-	brlo .L_below1
-	brne 2f
-	cpi rAE0, 0xff
-	brlo .L_below1
-	rjmp 2f
+	sbrs rAE1, 7				; if( exp2 < 0 ) {
+	rjmp 2f						; |x| ≥ 1
 
 .L_below1:
 	adiw rExp10L, 0
 	breq 19f
-	cpi rExp10H, 0xff			;	// if the high byte is != 0xff, then -exp10 is definitely > max_zeroes
+	cpi rExp10H, 0xff			; if high byte != 0xff, then -exp10 > max_zeroes
 	brne .L_exp					;	if( - exp10 <= max_zeroes )
 	mov r0, rExp10L
 	neg r0						; // -exp10
 	cp rZero, r0
-	; rcall __fp64_saveAB
 	brcs .L_exp					; // C=1 if -exp10 > rZero --> we have too maxny leading 0s --> exponent form
 
 	; yes, we can use "s0.mmmmmm" representation
@@ -211,7 +206,7 @@ ENTRY   fp64_to_string
 	neg rExp10H					; exp10 = -exp10;
 	neg rExp10L
 	sbci rExp10H, 0
-3:	clr r0						; uint8_t expDigits = (abs(exp10) < 10 ? 1 : (abs(exp10) < 100 ? 2 : 3));
+3:	clr r0				; expDigits = |exp10| < 10 ? 1 : |exp10| < 100 ? 2 : 3
 	tst rExp10H
 	brne 4f						; abs(exp10) > 255 --> 3 digits
 	cpi rExp10L, 100
@@ -224,10 +219,9 @@ ENTRY   fp64_to_string
 5:	inc r0						; 2 digits
 6:	inc r0						; 1 digit
 
-	inc r0						; uint8_t minD = expDigits + 3; // +3 for at least 1 digit, "E" and exponent sign
+	inc r0						; uint8_t minD = expDigits + 3
+	inc r0						; "+3" for at least 1 digit, "E" and expo sign
 	inc r0
-	inc r0
-	; rcall __fp64_saveAB
 
 	mov rPrec, rNrd				; prec = (nrd < minD) ? 0 : nrd - minD;
 	sub rPrec, r0
@@ -239,24 +233,25 @@ ENTRY   fp64_to_string
 
 .L_get:
 	; now get the string in the right precision, set in rPrec
-	cpi rPrec, MAX_SIGNIFICAND+1	; limit precision to maximal # of significand digits (17)
+	cpi rPrec, MAX_SIGNIFICAND+1	; limit precision to maximal of 17 digits
 	brlo 7f
 	ldi rPrec, MAX_SIGNIFICAND
 7:	cpi rPrec, 1					; limit precision to be >= 1
 	adc rPrec, r1
 	XCALL _U(__fp64_pushB)			; save used registers
 
-	; do not use clr statement in the following as it will modify the Z flag needed for __fp64_ftoa_pse!!!
+	;; Do not use a CLR statement in the following as it will modify
+	;; the Z flag needed for __fp64_ftoa_pse!!!
 	mov rB6, rB7				; rB7.rB6 = prec
-	mov rB5, r1					; rB5.rB4 = 0 --> expSep = 0, no separate storage of exponent
+	mov rB5, r1					; rB5.rB4 = 0 --> no separate storage of expo
 	mov rB4, r1
-	ldi rB7, hi8(L_exp10L)		; ; rB3.rB2 = pointer to store exponent in L_exp10L/H
+	ldi rB7, hi8(L_exp10L)		; rB3.rB2 = pointer to store expo in L_exp10L/H
 	mov rB3, rB7
 	ldi rB7, lo8(L_exp10L)
 	mov rB2, rB7
 	mov rB7, r1
-	; rcall __fp64_saveAB
-	XCALL _U(__fp64_ftoa_pse)	; 	s = fp64_to_decimalExp(x, prec, 0, NULL); // get number
+
+	XCALL _U(__fp64_ftoa_pse)	; s = fp64_to_decimalExp(x, prec, 0, NULL);
 	X_movw ZL, r24				; overwrite rExp2/rAE0 which is no longer needed
 
 	lds rExp10L, L_exp10L		; retrieve exp10
@@ -292,7 +287,7 @@ ENTRY   fp64_to_string
 	mov rPrec, rNrd				;		prec = nrd + exp10 - 1;
 	add rPrec, rExp10L
 	subi rPrec, 1
-	cpi rPrec, MAX_SIGNIFICAND+1	; limit precision to maximal # of significand digits (17)
+	cpi rPrec, MAX_SIGNIFICAND+1	; limit precision to maximal of 17 digits
 	brlo 699f
 	ldi rPrec, MAX_SIGNIFICAND
 699:
@@ -317,8 +312,7 @@ ENTRY   fp64_to_string
 
 71:	; now fill up the the zeroes
 	com rExp10L					; zeroes = -(exp10+1)
-								; as prec is between 1 and 17, only Exp10L needs to be regarded
-
+								; as prec is in 1..17, consider only Exp10L
 	ldi rExp10H, '0'
 72:	breq 73f					; for( ; zeroes > 0; zeroes-- )
 	st Z, rExp10H				;		s[pos--] = '0'
@@ -332,8 +326,7 @@ ENTRY   fp64_to_string
 
 	pop ZL						; restore pos
 	pop ZH
-	adiw ZL, 1					; endPos = pos + 1
-								; ZH.ZL now points to s[endPos]
+	adiw ZL, 1					; endPos = pos + 1, Z now points to s[endPos]
 
 	rjmp .L_cut					; now check for cutting trailing zeroes
 
@@ -359,7 +352,7 @@ ENTRY   fp64_to_string
 	dec rExp10H					; 	pos++;
 	rjmp 80b					; }
 
-81: ; now insert the ".", but only of the digits after "." still fit into max_nr_chars
+81: ;; Insert the ".", but only if the digits after "." fit into max_nr_chars.
 	dec rPrec
 	cp rExp10L, rPrec			; if( exp10 != prec - 1 )
 	breq 82f
@@ -370,9 +363,9 @@ ENTRY   fp64_to_string
 	X_movw ZL, YL				; set endpos that was saved in YL
 	rjmp .L_cut
 
-	; digits after '.' do not fit in, so terminate the string one character earlier
+	; digits after '.' don't fit, so terminate the string one character earlier
 82:	st Z, r1					; s[pos] = '\0';
-	rjmp .L_ret					; no removing of trailing zeroes, return s as it is
+	rjmp .L_ret					; no removing of trailing 0s, return as is
 
 9:	; format number in exponential form
 	; nothing to do, just remove trailing 0s

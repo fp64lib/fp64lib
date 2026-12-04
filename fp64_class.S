@@ -61,9 +61,10 @@ ENTRY fp64_class
 	ldi rA7, 0x65
 	breq .L_common				; +/-0
 
-	or rA6, rA6					; subnormal do not have the topmost bit set in rA6
+	cpi  rAE0, lo8(-1022)		; subnormals have an expanded exponent < -1022
+	sbci rAE1, hi8(-1022)
 	ldi rA7, 0x74				; +/- subnormal
-	brpl .L_common
+	brlt .L_common
 
 	ldi rA7, 0x83				; +/-normal number
 
