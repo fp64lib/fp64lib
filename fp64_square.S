@@ -39,14 +39,9 @@
 FUNCTION fp64_square
 ENTRY fp64_square
 	XCALL _U(__fp64_pushB)		; preserve registers
-	push rBE1
-	push rBE0
 
 	XCALL _U(__fp64_movBA)		; B = A = x
 	XCALL	_U(__fp64_muldf3x)	; A * B = x * x
 
-	pop rBE0
-	pop rBE1
 	XJMP _U(__fp64_popBret)		; restore registers and return
-
 ENDFUNC

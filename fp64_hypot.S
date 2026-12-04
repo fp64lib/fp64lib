@@ -35,15 +35,12 @@
      or the distance of the point (x, y) from the origin.
  */
 
-FUNCTION fp64_hypot
 ENTRY fp64_hypot
 ENTRY_DOUBLE hypot hypotl
 	XCALL _U(__fp64_pushB)
 	XCALL _U(fp64_square)		; calc x^2
-	XCALL _U(__fp64_pushA)		; save x^2
-	XCALL _U(__fp64_movAB)		; get y
+	XCALL _U(__fp64_swapAB)		; save x^2
 	XCALL _U(fp64_square)		; calc y^2
-	XCALL _U(__fp64_popB)       ; restore x^2 into B
 	XCALL _U(fp64_add)			; x^2+y^2
 	XCALL _U(__fp64_popB)
 	XJMP _U(fp64_sqrt)			; calculate and return sqrt(x^2+y^2)
