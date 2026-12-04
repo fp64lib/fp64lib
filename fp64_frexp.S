@@ -56,7 +56,7 @@ FUNCTION fp64_frexp
 0:	XJMP _U(__fp64_inf)			; yes, return +/-Inf
 
 .L_zero:
-	bld	rA7, 7					; restore sign and return (rA7..rA0 are all == 0)
+	bld	rA7, 7					; restore sign and return rA7..rA0 all == 0
 	ret
 
 ENTRY fp64_frexp
@@ -74,21 +74,15 @@ ENTRY_DOUBLE frexp frexpl
 	brcs .L_nf				; if NaN or Inf, return the same value
 	breq .L_zero			; return 0
 
-	; rcall __fp64_saveAB
-
-	subi rAE0, lo8(1022)	; remove bias 1023 - 1 from exponent
-	sbci rAE1, hi8(1022)	; (-1 as result is in [0.5;1) )
-
-	XCALL _U(__fp64_norm2_non0) ; non-zero: normalize if subnormal
+	adiw rAE0, 1			; +1 as result is in [0.5, 1)
 
 	adiw	XL, 0			; skip if pointer is == NULL
 	breq	2f
 	st X+, rAE0				; save the exponent
 	st X, rAE1
 
-2:	; normalize the number to be in the range [0.5, 1)
-	; --> exponent has to be 0x3fe
-	ldi rAE0, lo8(1022)
-	ldi rAE1, hi8(1022)
+2:	;; Scale the mantissa to be in the range [0.5, 1) --> exponent is -1
+	ldi rAE0, lo8(-1)
+	ldi rAE1, hi8(-1)
 	XJMP _U(__fp64_pretA)
 ENDFUNC

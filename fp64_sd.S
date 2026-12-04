@@ -40,11 +40,12 @@
 #include "fp64def.h"
 
 FUNCTION fp64_sd
-	; A is not a finite (either NaN or +/-INF)
-7:	cp rA6, r1
+.L_nf:
+	;; A is not a finite (either NaN or +/-INF)
+	cp rA6, r1
 	cpc	rA5, r1
 	cpc	rA4, r1
-	brcc 8f					; if mantissa is 0, return +/-INF
+	breq 8f					; if mantissa is 0, return +/-INF
 	XJMP	_U(__fp64_nan)	; else return NaN
 8:	XJMP	_U(__fp64_inf)	; return Inf with sign(a)
 
@@ -55,49 +56,38 @@ GCC_ENTRY __extendsfdf2
 	X_movw rA0, rA2
 	clr rAE1
 
-	; call __fp64_saveA
-
 	lsl	rA6						; get LSB of exponent into C
 	bst	rA7, 7					; T = sign
 	rol	rA7						; A7 now contains exponent of A
 	mov rAE0, rA7				; save exponent to rAE1.rAE0
 	breq	0f					; if exp is 0, handle 0 or subnormal numbers
-	cpi	rA7, 0xff		;		 if exp is 0x0ff, handle NaN or +/-INF
-	breq	7b
+	cpi	rA7, 0xff				; if exp is 0xff, handle NaN or +/-INF
+	breq .L_nf
 
 	; now we have a normal number with 24 bits of mantissa in A6.A5.A4
 	; and exponent in rAE1.rAE0
-	subi rAE0, lo8(127-1023)	; adjust base of exponent: float exponent is based 127
-	sbci rAE1, hi8(127-1023)	; float64_t exponent is 1023 based
-
-	;call __fp64_saveA
 	sec							; create leading mantissa bit
-	ror rA6						; this enables us to use the
+	ror rA6						; so pretA can be used
+
+.L_bias_pretA:
+	subi rAE0, lo8(127)			; remove float exponent bias of 127
+	sbci rAE1, hi8(127)			; float64_intern_t exponent is unbiased
+
+.L_pretA:
 	XJMP _U(__fp64_pretA)		; normal pack and return routine
 
-	; A is zero or subnormal (exponent is 0)
-0:	cp	r1, rA4
+0:	;; A is zero or subnormal (exponent is 0)
+	cp	r1, rA4
 	cpc	r1, rA5
 	cpc	r1, rA6
-	rol	rAE0					; for subnormal numbers exponent now is 1, else it is 0
-	; call __fp64_saveA
-	brne 1f
-	XJMP	_U(__fp64_zero)		; exponent still 0 --> result is 0.0
+	breq .L_pretA
 
-1:	; subnormal number
+	;; subnormal number
 	lsr rA6						; undo lsl from very beginning
-	; call __fp64_saveA
-2:	lsl rA4						; shift subnormal number until we got a leading 1 bit
+2:	lsl rA4						; normalize subnormal number
 	rol rA5
 	rol rA6
-	brmi 3f
-	subi rAE0, lo8(1)			; exp--
-	sbci rAE1, hi8(1)
+	brmi .L_bias_pretA
+	sbiw rAE0, 1				; exp--
 	rjmp 2b
-
-3:	;call __fp64_saveA
-	subi rAE0, lo8(127-1022)	; adjust base of exponent: float exponent is based 127
-	sbci rAE1, hi8(127-1022)	; float64_t exponent is 1023 based
-	XJMP _U(__fp64_pretA)		; pack and return converted number
-
 ENDFUNC

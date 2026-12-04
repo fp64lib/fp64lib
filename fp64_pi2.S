@@ -32,8 +32,8 @@
 /*	float64_t __fp64_pi2(x)
 	return sign(x)*PI/2
 
-	input:		- none -
-	output:		rA7.rA6...rA0		PI/2 in packed format
+	input:		T					result sign
+	output:		rA7.rA6...rA0		±PI/2 in packed format
 
 */
 

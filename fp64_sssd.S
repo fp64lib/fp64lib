@@ -51,7 +51,7 @@ ENTRY   __fp64unsssd
 /* float64_t __fp64sssd ( int16_t x );
    float64_t fp64_int16_to_float64 ( short x );
    Convert a signed 16-bit integer (short) to float64_t.
-   No overflow will occur, as 16bit long will
+   No overflow will occur, as 16-bit int will
    always fit into the 53-bit significand
 
    Input:
@@ -80,34 +80,32 @@ ENTRY __fp64sssd_pse
 	X_movw rA4, rAE0
 
 	adiw rA6, 0			; x == 0?
-	brne 0f				; no, convert
-	ret					; yes, result is also 0 in IEEE notation
+	breq .L_ret			; yes, result is also 0 in IEEE notation
 
-0:	ldi rAE1, hi8(1023+15)
-	ldi rAE0, lo8(1023+15)
+	ldi rAE0, lo8(15)
+	ldi rAE1, hi8(15)
 
-	tst	rA7				;  A >= 2^8
+	tst	rA7				; A >= 2^8
 	breq 2f				; no, we only need to take care of lower byte
 
 	; A >= 2^8 shift to right is needed by 1..8 positions
 	mov rA5, rA6
 	mov rA6, rA7
     bld rA7, 7
-1:	brmi .L_pack		; stop, if leftmost bit is set
+1:	brmi .L_ret			; stop, if leftmost bit is set
 	sbiw rAE0, 1		; exponent--
 	lsl rA5				; x <<= 1
 	rol rA6
 	rjmp 1b				; until  leftmost bit is set
 
-	; A < 2^8, we only need to take car of lower 8 bits already in rA6
+	; A < 2^8, we only need to take care of lower 8 bits already in rA6
 2:	sbiw rAE0, 8		; number is at maximum 2^8-1
 	tst rA6
-3:	brmi .L_pack
+3:	brmi .L_ret
 	sbiw rAE0, 1		; exponent--
 	lsl rA6				; x <<= 1
 	rjmp 3b				; until  leftmost bit is set
 
-	; pack and return
-.L_pack:
+.L_ret:
 	ret
 ENDFUNC

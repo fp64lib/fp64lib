@@ -57,9 +57,7 @@ ENTRY_DOUBLE exp expl
 	rcall .Ldb_1_o_ln2
 	XCALL _U(__fp64_muldf3_pse)	; e^x = 2^{x / ln2}
 	XCALL _U(__fp64_popBC)      ; restore registers
-	brcs 0f						; packed / overflow result?
 	XJMP  _U(__fp64_pow2_pse)
-0:	ret
 
 .Ldb_1_o_ln2:
 	push ZL
@@ -72,5 +70,5 @@ PGMX_SECTION (fp64.expx)
 
 ;;; 1 / ln2 with 56 bits precision in unpacked format
 OBJECT .L_const_1_o_ln2
-	.byte 0x00, 0xb8,0xaa,0x3b,0x29,0x5c,0x17,0xf1, 0x03,0xff ; +1.44269504088896341476e+00 = +0x1.71547652b82fe2p+0
+	.byte 0x00, 0xb8,0xaa,0x3b,0x29,0x5c,0x17,0xf1, 0x00,0x00 ; +1.44269504088896341476e+00 = +0x1.71547652b82fe2p+0
 ENDOBJ .L_const_1_o_ln2

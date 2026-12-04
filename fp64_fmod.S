@@ -44,7 +44,7 @@ FUNCTION fp64_fmod
      return value is x - n*y, where n is the quotient of x/y, rounded
      towards zero to an integer.
  */
-	
+
 ENTRY fp64_fmod
 ENTRY_DOUBLE fmod fmodl
 	push rC7
@@ -54,7 +54,7 @@ ENTRY_DOUBLE fmod fmodl
 	rcall fp64_fmodn
 	pop rC6
 	pop rC7
-	ret 
+	ret
 
 	; do special case handling
 	; A or B is NaN and/or Inf or A is 0
@@ -77,17 +77,14 @@ ENTRY_DOUBLE fmod fmodl
 	 n is stored in *np, if np is != NULL
  */
  	; cases 1-5: result is NaN
-.L_nan:
-	XCALL	_U(__fp64_popB)
-	XJMP	_U(__fp64_nan)
+.L_nanp:
+	XJMP	_U(__fp64_nanp)
 
-0:	brne .L_nan					; as NaN has priority, result will be NaN, cases 1&2
+0:	brne .L_nanp				; NaN has priority, so result is NaN, cases 1&2
 
-	; from  now on, neither A nor B are NaN
-	; so one or both are +Inf/-Inf
-	; check if A is Inf
-	XCALL	_U(__fp64_pscA)
-	breq	.L_nan				; A is +/-Inf, cases 3,4,5
+	; from  now on, neither A nor B are NaN, so one or both are +Inf/-Inf
+	cpi rAE1, 0x7f				; A = ±Inf?
+	breq	.L_nanp				; yes: cases 3,4,5
 
 	; A is not Inf, so B must be Inf, cases 6,7 --> return A
 	XCALL _U(__fp64_popB)
@@ -118,8 +115,8 @@ ENTRY fp64_fmodn
 	brcs	0b					; handle special cases NaN / Inf
 	breq	.L_Azero			; handle fmod( 0, B ) --> 0
 
-	XCALL	_U(__fp64_pscB)
-	breq	.L_nan				; finite (!=0) / 0.0 --> NaN
+	tst rB6
+	brpl	.L_nanp				; B = 0: finite (!=0) / 0.0 --> NaN
 
 	push rC0					; save working registers
 	push rC1
@@ -130,8 +127,8 @@ ENTRY fp64_fmodn
 	push rC6
 	push rC7
 	mov rC7, r0
-	rcall __fp64_fmod_pse		; do the calculation, result will be in rA7..0, n in rC0..6
-	
+	rcall __fp64_fmod_pse		; calculate result in rA7..0, n in rC0..6
+
 	X_movw rB0, rC0				; save n and sign(B) into B
 	X_movw rB2, rC2
 	X_movw rB4, rC4
@@ -147,18 +144,17 @@ ENTRY fp64_fmodn
 	pop rC0
 
 .L_exit:
-	mov r0, r1					; save Carry into r0.0 (C=1 if result is packed)
-	adc r0, r1	
-	bld r0, 7					; get sign of A into r0
-	andi rB7, 0x80				; extract sign of B
-	eor r0, rB7					; r0.7 has sign(A)^sign(B)
-	
+	sbc r0, r0					; r0.0 = C, C = 1 if result is packed
+	bld r0, 7					; r0.7 = sign(A)
+	andi rB7, 0x80				; extract sign(B)
+	eor r0, rB7					; r0.7 = sign(A) ^ sign(B)
+
 	X_movw	XL, rC6				; move pointer to one of the pointer registers
 	adiw	XL, 0				; skip if pointer is == NULL
 	breq	.L_popRet
 
-	mov rB7, r1					; as n only uses 54 bit, i.e. rB0..rB6, 
-								; we have to extend it to 64 bits
+	clr rB7						; as n only uses 54 bit, i.e. rB0..rB6,
+								; we have to extend B to 64 bits
 	tst r0
 	brpl .L_stoN				; if sign(A) = sign(B), n stays positive
 
@@ -166,7 +162,7 @@ ENTRY fp64_fmodn
 	XCALL	_U(__negdi2)
 	XCALL	_U(__fp64_swapAB)
 
-.L_stoN:	
+.L_stoN:
 	st X+, rB0					; save n in *np
 	st X+, rB1
 	st X+, rB2
@@ -178,23 +174,20 @@ ENTRY fp64_fmodn
 
 .L_popRet:						; pop B and return
 	XCALL _U(__fp64_popB)
-	sbrc r0, 0					; is result already packed (i.e. C=1 was formerly signalled) ?
+	sbrc r0, 0					; is result packed, i.e. pse returned C=1 ?
 	ret							; yes, return with packed result
-	sbrs rA6, 7					; subnormal number?
-	XCALL _U(__fp64_lslA)		; yes, A <<= 1
 	XJMP _U(__fp64_pretA)		; finally pack the result and return
 
 .L_Azero:
 	; A is 0, B is not Inf or NaN, cases 8, 9
-	XCALL	_U(__fp64_pscB)
-	brne	30f
-	rjmp	.L_nan				; fmod(0,0), case 8 -->  NaN
-30:	XCALL 	_U(__fp64_szero)	; set division result to 0/-0 and n to +0
+	sbrs rB6, 7
+	rjmp	.L_nanp				; B = 0: fmod(0,0), case 8 -->  NaN
+	XCALL 	_U(__fp64_szero)	; set division result to 0/-0 and n to +0
 	XCALL	_U(__fp64_movBA)
 	andi rB7, 0x7f				; clear sign flag coming from A
 	sec							; signal packed result
 	rjmp .L_exit
-	
+
 /* float64_t_intern fp64_fmod_pse (float64_t_intern x, float64_t_intern y);
      The fp64_fmod_pse() function computes the remainder of dividing x by y. The
      return value is x - n*y, where n is the quotient of x/y, rounded
@@ -212,7 +205,7 @@ ENTRY fp64_fmodn
 				r0
 				all flags excluding T
  */
- 
+
  /* Algorithm:
 	r0 = 1;
 	counter = 0;
@@ -247,9 +240,7 @@ ENTRY fp64_fmodn
 			}
 		if( --expo < 0 )
 			break;
-
 	}
-
 */
 
 .L_sz1:
@@ -257,17 +248,13 @@ ENTRY fp64_fmodn
 
 	; A is 0, B is not 0, case 9 --> 0
 .L_sz:
-	clr rAE0
-	clr rAE1
-	sec
-	XJMP	_U(__fp64_szero)
+	clr rA6						; 0.0 in internal form
 
-.L_retA:
+.L_clc_ret:
 	clc							; result is in A, unpacked
 	ret
 
 ENTRY	__fp64_fmod_pse			; post split entry
-
 	clr r0
 	inc r0						; r0 will contain 1 to aid +1 / -1 operations
 	clr rC0						; init counter n = 0
@@ -279,94 +266,55 @@ ENTRY	__fp64_fmod_pse			; post split entry
 	XCALL _U(__fp64_cpcAB)		; check whether A < B
 	cpc rAE0, rBE0
 	cpc rAE1, rBE1
-	brlo .L_retA				; if fabs(A) < fabs(B), A is already the result
-	breq .L_sz1					; if fabs(A) = fabs(B) --> return sign(A^B)*0
+	brlt .L_clc_ret				; if |A| < |B|, A is already the result
+	breq .L_sz1					; if |A| = |B| --> return sign(A^B) * 0
 
-	; from now on fabs(A) > fabs(B)
-	; as we do allow subnormal numbers, mantissa of A might not start with
-	; a leading 1 bit, so normalize A
-	tst rA6
-	brmi 3f
+	;; from now on |A| > |B|
 
-2:	sbiw rAE0,1					; decrease exponent
-	XCALL _U(__fp64_lslA)		; A <<= 1
-	brpl 2b						; repeat until we have a leading 1 bit
-
-3:	; as we do allow subnormal numbers, mantissa of B might not start with
-	; a leading 1 bit, so normalize B
-	tst rB6
-	brmi 5f
-
-4:	sbiw rBE0,1					; decrease exponent
-	lsl	rB0						; B <<= 1
-	rol	rB1
-	rol	rB2
-	rol	rB3
-	rol	rB4
-	rol	rB5
-	rol	rB6
-	brpl 4b						; repeat until we have a leading 1 bit
-
-5:	sub rAE0, rBE0				; exponent(A) - exponent(B)
+	sub rAE0, rBE0				; exponent(A) - exponent(B)
 	sbc rAE1, rBE1
-	tst rAE1
-	brne .L_sz					; A > 2^256*B --> fmod(A,B) can not exactly be determined , return 0
-	cpi rAE0, 54
-	brsh .L_sz					; A > 2^54*B --> fmod(A,B)  can not exactly be determined , return 0
-	clr rA7						; highest A byte
+	cpi rAE0, 54				; A ≥ 2^54 * B ?
+	cpc rAE1, r1				; if so, fmod(A,B) cannot be determined exactly
+	brsh .L_sz					; --> return 0
+
+	clr rA7						; clear highest A byte
 	clr rB7						; and B byte
 
 .Loop:
-	; inc r0
 	rcall .L_add1				; counter++
 	XCALL _U(__fp64_subAB)		; try to subtract B, A -= B
 	sbc	rA7, rB7
 	breq 66f					; result is 0
 	brpl 6f						; if A > B, success
 
-	sub rC0, r0					; counter--
+	sub rC0, r0					; else: undo counter++
 	sbc rC1, r1
 	sbc rC2, r1
 	sbc rC3, r1
 	sbc rC4, r1
 	sbc rC5, r1
 	sbc rC6, r1
-	XCALL _U(__fp64_addAB)		; else undo the sub, A += B
+	XCALL _U(__fp64_addAB)		;       and undo A -= B
 	adc	rA7, rB7
-6:	sbiw rAE0,1					; exponent(A)--
+6:	sbiw rAE0, 1				; exponent(A)--
 	brmi 7f						; if exponent < 0, everything is calculated
 
 	rcall .L_lslC				; shift counter
 	XCALL _U(__fp64_lslA)		; A <<= 1
 	rol rA7
-	rjmp .Loop
-	
+	rjmp .Loop					;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 66:	sbiw rAE0, 1
-	brmi 67f
+	brmi .L_sz
 	rcall .L_lslC				; shift counter
 	rjmp 66b
-67: rjmp .L_sz
 
-7:	sbiw rBE0,1					; exponent B--
-	brmi 10f
-	breq 9f
-8:	tst rA6						; is topmost bit of result set?
-	brmi 9f						; yes, we can return
-	XCALL _U(__fp64_lslA)		; A <<= 1
-	rol rA7
-	sbiw rBE0, 1
-	brne 8b						; repeat until topmost bit or exponent = 0, i.e. subnormal number
-9:	adiw rBE0, 1				; adjust exponent
-.L_pk:
-	X_movw rAE0, rBE0
-	clc
-	ret
-
-10:
-	XCALL _U(__fp64_lsrA)		; A >>= 1
-	adiw rBE0, 1				; exponent++
-	brne 10b					; repeat until exponent = 0
-	rjmp 9b
+7:	X_movw rAE0, rBE0
+	tst rA6						; is topmost bit of result set?
+8:	brmi .L_clc_ret				; yes: we can return
+	sbiw rAE0, 1				; no: continue normalization
+	XCALL _U(__fp64_lslA)		; A <<= 1, set N for following BRMI
+	rjmp 8b						; loop until MSBit of result is set
 
 .L_add1:						; C += 1
 	add rC0, r0					; counter++
@@ -377,7 +325,7 @@ ENTRY	__fp64_fmod_pse			; post split entry
 	adc rC5, r1
 	adc rC6, r1
 	ret
-	
+
 .L_lslC:						; C <<= 1
 	lsl rC0						; shift counter
 	rol rC1
@@ -387,5 +335,4 @@ ENTRY	__fp64_fmod_pse			; post split entry
 	rol rC5
 	rol rC6
 	ret
-	
 ENDFUNC

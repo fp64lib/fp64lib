@@ -60,20 +60,16 @@ FUNCTION __fp64_divdf3x
 	; 8	  | 0	  | 0	 |	NaN
 	; 9	  | 0	  | != 0 |	 0
 
-0:	brne	.L_nan				; as NaN has priority, result will be NaN, cases 1&2
-	; from	now on, neither A nor B are NaN
-	; so one or both are +Inf/-Inf
-	; check if B is 0
-	XCALL	_U(__fp64_pscB)
-	brcs	1f					; B is +/-Inf, cases 4,5,7
+0:	brne	.L_nanp				; NaN has priority, result is NaN, cases 1&2
 
-	;; now A is +/-Inf, B finite, case 3, 6 --> return +/-Inf
-.L_inf:
-	XJMP	_U(__fp64_infp)
+	;; From now on, neither A nor B are NaN, so one or both are ±Inf.
+	.sbrs_callj rB7, SREG_C_BIT	; skip next if B is not finite
+.L_infp:
+	XJMP	_U(__fp64_infp)		; B finite, A = ±Inf: case 3, 6 --> return ±Inf
 
-1: ; B is +/-Inf, cases 4,5,7
-	XCALL	_U(__fp64_pscA)
-	breq	.L_nan				; A is Inf, case 4: Inf/Inf = NaN
+	;; B is ±Inf, cases 4,5,7
+	cpi rAE1, 0x7f				; A = ±Inf ?
+	breq	.L_nanp				; yes, case 4: ±Inf/±Inf = NaN
 
 	; finite / Inf, cases 5,7: x / Inf = 0
 .L_zr:
@@ -81,11 +77,11 @@ FUNCTION __fp64_divdf3x
 	XJMP	_U(__fp64_szero)
 
 	; 0 / B, cases 8, 9
-2:	XCALL	_U(__fp64_pscB)
-	brne .L_zr					; B != 0, case 9, 0 / any = 0
+2:	tst rB6
+	brmi .L_zr					; B != 0, case 9, 0 / any = 0
 
 	; cases 1-4 and 8: result is NaN
-.L_nan:
+.L_nanp:
 	XJMP	_U(__fp64_nanp)
 
 ENTRY fp64_div
@@ -95,41 +91,35 @@ ENTRY	__fp64_divdf3
 	XCALL	_U(__fp64_split3)
 	brcs	0b					; handle special cases NaN / Inf
 	breq	2b					; handle = 0 / B
-	XCALL	_U(__fp64_pscB)
-	breq	.L_inf				; finite (!=0) / 0.0 --> Inf
+	tst rB6
+	brpl	.L_infp				; finite (!=0) / 0.0 --> Inf
 
 	XCALL _U(__fp64_divdf3_pse)
 
 	XCALL _U(__fp64_popB)
-	brcs 99f					; underflow/overflow --> return already packed result
-	XJMP _U(__fp64_rpretA)		; everything ok --> round, pack result and return
-99: ret
+	XJMP _U(__fp64_rpretA)		; round, pack result and return
 
 /*
 	float64_t_intern __fp64_divdf3( float64_t_intern A, float64_t_intern B )
 	Internal routine to divide two 64-bit floating point numbers
 	and rounds result to a 64-bit floating point number
-	Does not handle special cases NaN, +Inf, -Inf, +/-0 (neither for A or B)
+	Does not handle special cases NaN, ±Inf or B = ±0.
+	Doesn't touch T, the sign has to be handled by the caller
 
 	Input:
-		rA6.rA5.rA4.rA3.rA2.rA1.rA0		significand of A
-		rAE1.rAE0						exponent of A
-		rA7								sign of A
-		rB6.rB5.rB4.rB3.rB2.rB1.rB0		significand of B
-		rBE1.rBE0						exponent of B
-		rB7								sign of B
-		T								sign(a^b)
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A in expanded form
+		rB6.rB5.rB4.rB3.rB2.rB1.rB0  rBE1.rBE0		B in expanded form
 	Return:
-		C								indicates overflow or underflow, result is already in packed format
-		rA6.rA5.rA4.rA3.rA2.rA1.rA0		significand of A/B, if C=0
-		rAE1.rAE0						exponent of A/B, if C=0
-		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 result of A/B, if C=1
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A / B in expanded form
+		T - untouched
 	Clobbers:
-		rB0...rB7, r0
+		rA7, rB7, rBE0, rBE1, r0
 */
 
-
 ENTRY	__fp64_divdf3_pse	; post split entry
+	sbrs rA6, 7
+	ret							; 0 / B := 0
+
 	; exp(result) = exp(A) - exp(B)
 	sub rAE0, rBE0
 	sbc rAE1, rBE1
@@ -139,31 +129,13 @@ ENTRY	__fp64_divdf3_pse	; post split entry
 	 B:	 rB6.rB5.RB4.rB3.rB2.rB1.rB0	0x00000002..0xFFFFFFE
 	 A < B
  */
-	; clr	rAE
-	; clr	rBE
 
 	; make sure A < B
 	clr rA7
 	clr rB7
 	XCALL	_U(__fp64_lsrA)		; A >>= 1, make room for overflow bit
 
-22: XCALL _U(__fp64_cpcAB)		; check whether A < B
-	brlo	3f					; A >= B, everything aligned, division can start
-
-	; as we do allow subnormal numbers, mantissa of B might not start with
-	; a leading 1 bit (A < B)
-	adiw rAE0,1					; increase exponent ( A / B * 2^exp = A / (B/2) * 2^(exp+1) )
-	lsl rB0						; B <<= 1
-	rol rB1
-	rol rB2
-	rol rB3
-	rol rB4
-	rol rB5
-	rol rB6
-	rol rB7
-	breq 22b					; repeat until we have a leading 1 bit or A < B
-
-3:	; from now on A < B
+	; from now on A < B
 	push rR5					; save working registers
 	push rR6
 	push rR7
@@ -201,7 +173,6 @@ ENTRY	__fp64_divdf3_pse	; post split entry
 	rcall	.L_div
 	mov QQ1, r0					; save result
 	rcall	.L_div
-	; call __fp64_saveDiv
 
 	; now result is in QQ6.QQ5.QQ4.QQ3.QQ2.QQ1.r0
 	; move result to A
@@ -222,43 +193,6 @@ ENTRY	__fp64_divdf3_pse	; post split entry
 	pop rR7
 	pop rR6
 	pop rR5
-
-	; adjust exponent to bias 1023
-	subi rAE0, lo8(-1023)
-	sbci rAE1, hi8(-1023)
-	brmi	13f					; denormalization is needed
-
-   ; check to overflow
-	cpi rAE1, 7					; check if exponent < 0x7ff
-	brlo 15f					; everything ok, no overflow
-	brne .L_inf2				; exponent >= 0x800 -> overflow
-	cpi rAE0, 0xff				; exponent >= 0x700, check if < 0x7ff
-	brne 15f					; yes -> no overflow
-
-.L_inf2:						; overflow
-	XCALL _U(__fp64_inf)
-.L_sec_ret:
-	sec							; set carry to indicate overflow
-	ret
-
-   ; return 0 for underflow
-12: XCALL	_U(__fp64_szero)
-	rjmp .L_sec_ret				; set carry to indicate packed result
-
-13: cpi rAE0,lo8(-51)			; check if result fits into remaining 52 bits
-	brlt 12b					; no --> return 0
-	cpi rAE1, 0xFF				; catch cases where expo(a) - expo(b) < -255
-	brne 12b					; also return 0
-
-	; handle subnormal numbers
-	; shift left mantissa until exponent is 0
-14: XCALL _U(__fp64_lsrA)		; mantissa >>= 1
-	adiw rAE0, 1				; exponent++
-	brmi 14b					; exponent still < 0
-	; stops when exponent == 0 --> indicator for subnormal number
-
-15: ; exponent >=0 and < 0x7ff --> return normal result
-	clc							; clear carry to signal "all ok"
 	ret
 
 	; divide 8 times
@@ -278,5 +212,4 @@ ENTRY	__fp64_divdf3_pse	; post split entry
 
 	com r0						; convert result to positive logic
 	ret
-
 ENDFUNC

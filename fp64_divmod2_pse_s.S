@@ -62,9 +62,8 @@ ENTRY __fp64_divmod2_pse.signed
 	;;     rem'  = 2^P - rem
 	com XL						; quot' = -quot - 1, doesn't overflow
 	com XH
-	XCALL _U(__fp64_cpc0A5)		; remainder == 0?
-	cpc  r1, rA6
-	breq .L_zero_rem			; yes: return rem unchanged and quot' = -quot
+	tst rA6						; remainder == 0?
+	brpl .L_zero_rem			; yes: return rem unchanged and quot' = -quot
 
 	XCALL _U(__fp64_pushB)		; no: let rem' = 2^P - rem
 	push XL						; save quot'
@@ -74,8 +73,8 @@ ENTRY __fp64_divmod2_pse.signed
 	adc rBE1, r1
 	sbrc rA7, 7					; post-signextend addition
 	dec rBE1
+
 	ldi	rA7, 0x80				; rA7.7 = sign(rem) := 1 for subtraction
-	;; T = sign(A) ^ sign(B) = 1 is already satisfied.
 	XCALL _U(__fp64_add_pse)
 	clt							; rem' >= 0
 	XJMP _U(__fp64_divmod2_pse.popXBret)
