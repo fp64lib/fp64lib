@@ -68,7 +68,7 @@ FUNCTION __fp64_muldf3x
 	; so one or both are +Inf/-Inf
 	; check if one of them is 0
 	and rA6, rB6				; zero-ness is encoded in mantissa MSBit
-	breq	.L_nanp				; one of A or B is 0
+	brpl	.L_nanp				; one of A or B is 0
 	XJMP	_U(__fp64_infp)		; nonzero * Inf --> Inf (cases 5,6)
 .L_nanp:
 	XJMP	_U(__fp64_nanp)		; 0 * Inf --> NaN (cases 3,4)
