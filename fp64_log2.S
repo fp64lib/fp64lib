@@ -82,8 +82,6 @@ ENTRY_DOUBLE log2 log2l
 	;; get exactly 0.
 
 	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
-	push YH
-	push YL
 
 	push rAE1					; save exponent of x
 	push rAE0
@@ -123,9 +121,7 @@ ENTRY_DOUBLE log2 log2l
 	XCALL _U(__fp64_divdf3_pse)	; y = (x - 1) / (x + 1)
 	bld rA7, 7					; sign(y) = sign(x - 1)
 
-	LPMX_INIT XL, .L__tableArtanhq
-	XCALL _U(__fp64_powsodd)	; approximate ld(x) = y * L(y^2), L see below
-	LPMX_FINI r1
+	rcall __fp64_2ln2artanh
 
 23:	pop r0						; restore normalization exponent
 	pop rBE0					; restore exponent
@@ -149,11 +145,22 @@ ENTRY_DOUBLE log2 log2l
 
 	XCALL _U(__fp64_add_pse)	; ld(x * 2^n) = ld(x) + n
 
-99:	pop YL						; restore the used callee-saved registers
-	pop YH
-	XCALL _U(__fp64_popBC)
-
+99:	XCALL _U(__fp64_popBC)		; restore the used callee-saved registers
 	XJMP _U(__fp64_rpretA)		; round, pack and return
+
+;;; Return 2/ln2 * artanh(x)  for  |x| ≤ (sqrt2 - 1) / (sqrt2 + 1) ≈ 0.1715728.
+;;; Preserves only Y.
+;;; The only external user is fp64_atanh which also calls log (and hence log2),
+;;; so don't bother putting this function in its own module.
+ENTRY __fp64_2ln2artanh
+	push YH
+	push YL
+	LPMX_INIT XL, .L__tableArtanhq
+	XCALL _U(__fp64_powsodd)	; approximate ld(x) = y * L(y^2), L see below
+	LPMX_FINI r1
+	pop YL
+	pop YH
+	ret
 ENDFUNC
 
 PGMX_SECTION (fp64.log2)
