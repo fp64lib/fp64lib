@@ -63,50 +63,30 @@ FUNCTION __fp64_muldf3x
 	; 4	  |	0	  |	Inf	 |	NaN
 	; 5	  |	Inf	  |	!= 0 |	Inf
 	; 6	  |	!= 0  |	Inf	 |	Inf
-0:	brne	1f				; as NaN has priority, result will be NaN
+0:	brne	.L_nanp				; as NaN has priority, result will be NaN
 	; from  now on, neither A nor B are NaN
 	; so one or both are +Inf/-Inf
 	; check if one of them is 0
-	or rBE1, rBE0
-	or rBE1, rB6
-	or rBE1, rB5
-	or rBE1, rB4
-	or rBE1, rB3
-	or rBE1, rB2
-	or rBE1, rB1
-	or rBE1, rB0
-	breq 1f						; B = 0, A = +/-Inf --> A*B = NaN
-	or rAE1, rAE0				; B must be Inf, so now check A for 0
-	or rAE1, rA6
-	or rAE1, rA5
-	or rAE1, rA4
-	or rAE1, rA3
-	or rAE1, rA2
-	or rAE1, rA1
-	or rAE1, rA0
-	breq 1f						; A = 0, B = +/-Inf --> A*B = NaN
+	and rA6, rB6				; zero-ness is encoded in mantissa MSBit
+	breq	.L_nanp				; one of A or B is 0
 	XJMP	_U(__fp64_infp)		; nonzero * Inf --> Inf (cases 5,6)
-1:	XJMP	_U(__fp64_nanp)		; 0 * Inf --> NaN (cases 3,4)
+.L_nanp:
+	XJMP	_U(__fp64_nanp)		; 0 * Inf --> NaN (cases 3,4)
 
-	; handle A*B = 0
-.L_szero:
-	clr		r1					; r1 may contain garbage, clear it and set Z=1 to indicate zero-result
-	XJMP	_U(__fp64_szero)
-
-	/*
-	fp64 __fp64_muldf3x( fp64 A, fp64 B )
+/*	fp64 __fp64_muldf3x( fp64 A, fp64 B )
 	fp64 fp64_mul( fp64 A, fp64 B )
 	Multiplies two 64-bit floating point numbers
 	and rounds result to a 64-bit floating point number
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A * B
-	*/
+*/
+
 ENTRY fp64_mul
 GCC_ENTRY __muldf3
 ENTRY   __fp64_muldf3x
 	XCALL _U(__fp64_pushB)
-	XCALL	_U(__fp64_split3)	; split A and B into exponent and mantissa
+	XCALL	_U(__fp64_split3)	; split A and B;  T = A.sign ^ B.sign
 	brcs	0b					; A or B is NaN and/or InF --> special result
 
 	rcall __fp64_muldf3_pse_pushpop5
