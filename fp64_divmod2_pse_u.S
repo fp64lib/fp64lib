@@ -135,8 +135,6 @@ ENTRY __fp64_divmod2_pse.unsigned
 	brpl .Loop_lsl1
 
 	XCALL _U(__fp64_norm2)		; normalize A[7] keeping AX.expo in sync
-	brne .L_popXBret			; remainder == 0?
-	X_movw rAE0, rA0			; yes: clear the exponent for 0.0
 
 ENTRY __fp64_divmod2_pse.popXBret
 .L_popXBret:
