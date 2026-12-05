@@ -38,7 +38,7 @@
 	used in conversion routines from float64_t to decimal
 	__fp64_getExp10r rounds the number up to the next integer >= log10(n)
 	__fp64_getExp10 truncates down to the next integer <= log10(n)
-	input:	rAE1.rAE0		exponent to convert, must be between  -1023-53 < n < 1023
+	input:	rAE1.rAE0		exponent to convert, must be  -1023-53 < n < 1023
 	output:	rBE1.rBE0		log10(n), is between -324 <= log10(n) <= 308
 			T flag			sign of exp10
 	overwrites:	rAE1.rAE0

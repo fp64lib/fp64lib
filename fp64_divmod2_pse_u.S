@@ -54,18 +54,17 @@
 
 ENTRY __fp64_divmod2_pse.unsigned
 	;; Split into quotient and remainder
-	;; AX is in the form  AX = 1.M * 2^(Z - 1023)  where M is the 55-bit
+	;; AX is in the form  AX = 1.M * 2^Z where M is the 55-bit
 	;; fractional part in rA6.6...rA0.0.  Doing mod 2^P means that the
-	;; highest fractional bit of the remainder is bitno = Z - 1022 - P.
-	X_movw XL, ZL				; calculate bitno X = Z - 1022 - P
+	;; highest fractional bit of the remainder is bitno = Z + 1 - P.
+	tst rA6
+	brpl .L_small				; 0.0: nothing to do --> A mod 2^P = A
+	X_movw XL, ZL				; calculate bitno X = Z + 1 - P
 	sub XL, rA7
 	sbc XH, r1
 	sbrc rA7, 7					; post-signextend subtraction
 	inc XH
-	;; A negative result means that we have 0.0 or subnormal, though
-	;; no check is needed here since the next subtract will catch it.
-	subi XL, lo8(1022)
-	sbci XH, hi8(1022)
+	adiw XL, 1
 	breq .L_small				; bitno <= 0: nothing to do --> A mod 2^P = A
 	brmi .L_small
 	;; There are only 55 fractional bits.  When bitno exceeds that limit,
@@ -136,8 +135,6 @@ ENTRY __fp64_divmod2_pse.unsigned
 	brpl .Loop_lsl1
 
 	XCALL _U(__fp64_norm2)		; normalize A[7] keeping AX.expo in sync
-	brne .L_popXBret			; remainder == 0?
-	X_movw rAE0, rA0			; yes: clear the exponent for 0.0
 
 ENTRY __fp64_divmod2_pse.popXBret
 .L_popXBret:
@@ -153,8 +150,7 @@ ENTRY __fp64_divmod2_pse.popXBret
 
 .L_big:
 	;; Value x is big such that x mod 2^P = 0.
-	XCALL _U(__fp64_szero)		; clear A[7] without touching T
-	X_movw 	rAE0, rA0			; AX.expo = 0
+	clr rA6						; 0.0 in expanded form: rA6.7 = 0
 	ldi	XL, lo8(0x7fff)			; saturate quot
 	ldi	XH, hi8(0x7fff)
 	ret

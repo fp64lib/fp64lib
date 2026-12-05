@@ -112,8 +112,7 @@ ENTRY_DOUBLE lrint lrintl
 	or r0, rA1
 	or r0, rA0
 
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
+	tst rAE1
 	brmi 0b						; |x| < 1, check for cases 5 & 6
 
 	cpi rAE0, 31

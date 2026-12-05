@@ -42,8 +42,11 @@
 #define rPoint				XH
 
 FUNCTION fp64_strtod
- 90:
-	rjmp .L_RetZero
+90:	; result is too small, return +/-0
+	rcall .L_savePtr
+	pop YL
+	pop YH
+	XJMP _U(__fp64_szero)
 
 /* float64_t fp64_atof( char *str )
 	converts a string to a number, handles also NaN, +INF, -INF
@@ -74,7 +77,7 @@ ENTRY   fp64_strtod
 	clr rPoint			; rPoint = 0
 	X_movw YL, rA6
 	adiw YL, 0			; if( (s = str) == NULL )
-	breq 90b				;	return( 0 );
+	breq 90b			;	return 0
 
 	; skip whitespace
 						; do {
@@ -157,7 +160,7 @@ ENTRY   fp64_strtod
 .L_noInf:
 	; up to now, we only had an optional sign
 	; initialize some stuff and then enter our main loop
-	clr rA7				; A = 0
+	clr rA7					; A = 0
 	clr rA6
 	X_movw rA4, rA6
 	X_movw rA2, rA6
@@ -187,7 +190,7 @@ ENTRY   fp64_strtod
 	;		that will be used for rounding.
 .L_skipDigit:
 	tst rPoint
-	brne .L_nextDigit	; if( !point )
+	brne .L_nextDigit		; if( !point )
 	;adiw rExp10L, 1		;	exp10++
 	lds r0, .L_exp10L		;	exp10++
 	inc r0
@@ -221,8 +224,6 @@ ENTRY   fp64_strtod
 	; we got another digit
 	; do we still have space for this digit?
 	cpi rExp2L, 64-4			; a digit consumes 4 bits
-	; rcall __fp64_saveAB
-
 	brge .L_skipDigit			; no more space, ignore this digit
 
 	; sub rExp10L, rPoint			; if( point )
@@ -265,7 +266,7 @@ ENTRY   fp64_strtod
 	ldi rExp2H, 63
 	sub rExp2H, rExp2L			; rExp2H = 63 - exp2 , counter for shifting B
 
-22: cpi rExp2H, 8
+22: subi rExp2H, 8
 	brlo 23f
 	mov rB7, rB6				; speed shift by 8 bits = 1 register
 	mov rB6, rB5
@@ -275,15 +276,12 @@ ENTRY   fp64_strtod
 	mov rB2, rB1
 	mov rB1, rB0
 	clr rB0
-	subi rExp2H, 8
 	rjmp 22b
 
-23:
-	; rcall __fp64_saveAB
-
-	tst rExp2H
+23:	subi rExp2H, -8
 	breq 25f
-24:	lsl rB0						; now shift bitwise if less than 8 shifts are needed
+
+24:	lsl rB0						; shift bitwise if 1..7 shifts are left
 	rol rB1
 	rol rB2
 	rol rB3
@@ -376,10 +374,10 @@ ENTRY   fp64_strtod
 	cpi rCh, '9'+1
 	brge 36f			; if no digit, stop conversion
 	mul rExp2L, rExp2H
-	X_movw rExp2L, r0		; first two digits * 10
+	X_movw rExp2L, r0	; first two digits * 10
 	subi rCh, '0'
 	clr r1				; restore r1 to 0
-	add rExp2L, rCh			; + 3rd digit
+	add rExp2L, rCh		; + 3rd digit
 	adc rExp2H, r1
 
 	; now all further digits will definitely result in +/-INF or +/-0
@@ -400,15 +398,14 @@ ENTRY   fp64_strtod
 33:	; end of overflowing exponent reached
 	pop rExp2L			; restore used register
 	pop rExp2H
-	ldi rAE0, 0xff		; load exponent with number outside allowed range
-	ldi rAE1, 0x1f
+	ldi rAE1, 0x1f		; load exponent with a value outside allowed range
 	bld rAE1, 7			; including the correct exponent sign
+	ldi rA6, 0x80		; set mantissa MSBit to indicate != 0
 	rjmp .L_cleanup		; cleanup and return +/-INF or +/-0
 
-36:
-	clr rExp2H			; for 1- and 2-digit exponents, clear high byte
-37:
-	; stop parsing, sign adjust exponent
+36:	clr rExp2H			; for 1- and 2-digit exponents, clear high byte
+
+37:	; stop parsing, sign adjust exponent
 	brtc 38f			; if( expSign )
 	neg rExp2H			;	exp = -exp;
 	neg rExp2L
@@ -423,8 +420,7 @@ ENTRY   fp64_strtod
 	adc r0, rExp2H
 	sts .L_exp10H, r0
 
-39:
-	pop rExp2L			; and restore exp2
+39:	pop rExp2L			; and restore exp2
 	pop rExp2H
 
 .L_noExp:
@@ -437,20 +433,15 @@ ENTRY   fp64_strtod
 	push rExp2H
 	lds XL, .L_exp10L
 	lds XH, .L_exp10H
-	;rcall __fp64_saveAB
 	XCALL _U(__fp64_10pown)	; create 10^exp10, overwriting rBx and rCx!
 	pop rB7
 	pop rB6					; restore exponent of A
-
-	; rcall __fp64_saveAB
 
 	add rExp2L, rB6
 	adc rExp2H, rB7			; exponent2 += 1 + exponent2 of 10^exp10
 	adiw rExp2L, 1
 
 	XCALL _U(__fp64_popB)	; restore significand of A into B
-
-	; rcall __fp64_saveAB
 
 	XCALL _U(__fp64_mul64AB)	; C = significand (in B) * 10^exp10 (still in A)
 	XCALL _U(__fp64_lshift64)	; shift result to the left
@@ -461,22 +452,16 @@ ENTRY   fp64_strtod
 	sbc rExp2H, r1
 
 	; now combine everything
-	; first round to 56 bits
-	; rcall __fp64_saveAB
-	sbrs rA0, 7
-	rjmp .L_noround
-	subi rA1, -1		; add 1 to lowest relevant byte
-	brcs .L_noround		; as we have to use subi, C is always set except for rA1 = 0xff
-	sec					; in this case we have to handle overflow
+	lsl rA0						; first round to 56 bits
+	adc rA1, r1
 	adc rA2, r1
 	adc rA3, r1
 	adc rA4, r1
 	adc rA5, r1
 	adc rA6, r1
 	adc rA7, r1
-	; check if we got a 64 bit overflow
-	; rcall __fp64_saveAB
-	brcc .L_noround
+	brcc .L_noround				; check if we got a 64-bit overflow
+
 	; 64bit overflow due to rounding --> rA7..rA1 are all 0
 	ldi rA7, 0x80
 	adiw rExp2L, 1		; goto next higher number
@@ -493,22 +478,7 @@ ENTRY   fp64_strtod
 	X_movw rAE0, rExp2L
 
 .L_cleanup:
-	; rcall __fp64_saveAB
-
 	XCALL _U(__fp64_popBC)	; restore saved registers
-
-	; check whether exponent is in range
-	subi rAE0, lo8(-1023)	; exp += 1023 (exponent bias)
-	sbci rAE1, hi8(-1023)
-	adiw rAE0,0
-	; rcall __fp64_saveAB
-	brmi .L_subn			; exponent < 0 --> handle subnormal number / underflow
-	breq 40f				; exponent = 0 --> handle subnormal number
-	cpi rAE1, 0x07			; exponent < 0x700 --> normal number
-	brlo .L_ret
-	brne .L_RetInf			; exponent > 0x700 --> overflow
-	cpi rAE0, 0xff
-	breq .L_RetInf			; exponent = 0x7ff --> overflow
 
 .L_ret:	; everything is "normal" now
 	rcall .L_savePtr		; save last parsed position
@@ -517,32 +487,13 @@ ENTRY   fp64_strtod
 	; pack and return number
 	XJMP _U(__fp64_rpretA)
 
-	; exponent too big, return +/-INF
-.L_RetInf:
-	rcall .L_savePtr		; save last parsed position and restore sign
-	pop YL					; restore Y
-	pop YH
-	XJMP _U(__fp64_inf)		; and return +/- INF
-
-.L_subn:	; handle subnormal number / underflow
-	cpi rAE0, lo8(-51)
-	brlt .L_RetZero			; result will not fit into 52 bits --> round down to 0
-	XCALL _U(__fp64_lsrA)	; mantissa >>= 1
-
-40:	; shift subnormal number right until exponent is 0
-	XCALL _U(__fp64_lsrA)	; mantissa >>= 1
-	adiw rAE0, 1			; exponent++
-	; rcall __fp64_saveAB
-	brmi 40b				; exponent still < 0
-	rjmp .L_ret				; and return normally
-
 .L_savePtr:
 	; save the current character pointer position in *endPtr
 	lds XH, .L_endpH
 	lds XL, .L_endpL
 	adiw XL, 0				; if( endPtr )
-	; rcall __fp64_saveAB
 	breq 99f
+
 	adiw YL, 0
 	breq 98f
 	sbiw YL, 1				; we got one character to far
@@ -551,13 +502,6 @@ ENTRY   fp64_strtod
 99:	lds r0, .L_sign			; set T flag based on sign of significand
 	bst r0, 0
 	ret
-
-.L_RetZero:
-	; result is too small, return +/-0
-	rcall .L_savePtr
-	pop YL
-	pop YH
-	XJMP _U(__fp64_szero)
 ENDFUNC
 
 NOINIT_SECTION

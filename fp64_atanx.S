@@ -45,7 +45,7 @@
 		  return 0.0 * sign(x)
 
 	  if( res >= 1.0 )
-		  // |x| >= 1:	use atan(x) + atan(1/x) = pi/2 to reduce argument to [0, 1].
+		  // |x| >= 1:	use atan(x) + atan(1/x) = pi/2 to reduce x to [0, 1].
 		  flag = true
 		  res = 1/x
 
@@ -93,33 +93,25 @@ ENTRY_DOUBLE atan atanl
 	brcs .L_nan					; NaN or +/- INF
 	breq .L_zero				; x = 0 --> result of atan = 0
 
-	push rA7					; save sign of x
+	bld rA7, 7					; save sign of x
+	push rA7
 
 	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
 	push YH
 	push YL
 
-	cpi rAE1, 0x03				; fabs(x) < 1.0?
-	brmi 10f					; definitely yes, x < 2^-255 --> go ahead with approximation
-	brne 1f						; definitely no, x >= 2.0 --> calculate 1/x
+	tst rA6						; |x| < 1.0?
+	brpl 10f					; yes: |±0| < 1.0
+	tst rAE1
+	brmi 10f					; yes: negative exponent --> |x| < 1
 
-	; maybe yes, 2^-255 < x < 2.0
-	cpi rAE0, 0xff
-	brlo 10f					; |x| < 1.0 --> go ahead with approximation
-
-1:	; here: |x| >= 1.0
+1:	; here: |x| ≥ 1.0
 	; use atan(x) + atan(1/x) = pi/2 to reduce argument to [0, 1]
-	; --> compute 1/x , which will be <= 1.0
+	; --> compute 1/x , which will be ≤ 1.0
 
-	XCALL _U(__fp64_movBAx)		; B = |x|
+	XCALL _U(__fp64_ldb_1)
+	XCALL _U(__fp64_swapAB)		; B = |x|, A = 1.0
 
-	set
-	XCALL _U(__fp64_szero)		; will return packed -0, which is nearly unpacked 1.0
-	mov rA6, rA7
-	clr rA7
-	ldi rAE1, 0x03
-	ldi rAE0, 0xff
-	clt
 	XCALL _U(__fp64_divdf3_pse) ; 1/|x|
 	inc r1						; flag = true
 
@@ -130,7 +122,7 @@ ENTRY_DOUBLE atan atanl
 
 	XCALL _U(__fp64_movBAx)		; B = A = |x|
 
-	XCALL _U(__fp64_pushA)		; save res = |x| (or 1/|x|)
+	XCALL _U(__fp64_pushA)		; save res = |x| or 1/|x|
 	push rAE1
 	push rAE0
 
@@ -158,13 +150,13 @@ ENTRY_DOUBLE atan atanl
 	XCALL _U(__fp64_powser)		; z = horner( x2, coeff_nominator )
 	LPMX_FINI r1
 
-	pop rBE0					; retrieve Denominator y = horner( x2, coeff_denominator )
+	pop rBE0					; pop Denominator y = horner( x2, coeff_denom )
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
 	XCALL _U(__fp64_divdf3_pse) ; res = z / y
 
-	pop rBE0					; retrieve res = |x| or 1/|x|
+	pop rBE0					; pop res = |x| or 1/|x|
 	pop rBE1
 	XCALL _U(__fp64_popB)
 

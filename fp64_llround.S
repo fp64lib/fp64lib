@@ -92,8 +92,7 @@ ENTRY_DOUBLE llround llroundl
 	brcs .L_err					; handle cases 1&2: NaN and +/-INF
 	breq .L_zr					; case 3: return 0 for 0
 
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
+	tst rAE1
 	brmi .Less_1				; |x| < 1, check for cases 5 & 6
 	cpi rAE0, 63
 	cpc rAE1, r1

@@ -59,9 +59,7 @@ ENTRY_DOUBLE pow10 pow10l
 	rcall .Ldb_ln10_o_ln2
 	XCALL _U(__fp64_muldf3_pse)	; 10^x = 2^{x * ln10 / ln2}
 	XCALL _U(__fp64_popBC)      ; restore registers
-	brcs 0f						; packed / overflow result?
 	XJMP  _U(__fp64_pow2_pse)
-0:	ret
 
 .Ldb_ln10_o_ln2:
 	push ZL
@@ -74,6 +72,5 @@ PGMX_SECTION (fp64.exp10)
 
 OBJECT .L_const_ln10_o_ln2
 	;; ln(10) / ln(2) with 56 bits precision in unpacked format.
-	;; "+ 6" added by hand to counteract finite precision artifacts.
-	.byte 0x00, 0xd4,0x9a,0x78,0x4b,0xcd,0x1b,0x8b + 6, 0x04,0x00 ; +3.32192809488736234824e+00 = +0x3.5269e12f346e2cp+0
+	.byte 0x00, 0xd4,0x9a,0x78,0x4b,0xcd,0x1b,0x8b, 0x00,0x01 ; +3.32192809488736234824e+00 = +0x3.5269e12f346e2cp+0
 ENDOBJ .L_const_ln10_o_ln2

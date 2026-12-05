@@ -32,7 +32,6 @@
 /*	float64_t fp64_log( float64_t x );
 	returns the natural logarithm ln of x
 */
-FUNCTION fp64_log
 
 	; case|	A	  |	log(A)
 	;-----+-------+-----------------------------
@@ -42,9 +41,6 @@ FUNCTION fp64_log
 	; 4	  |	0	  |	-Inf
 	; 5   | 1     | 0		no special handling needed
 
-/*	float64_t fp64_log( float64_t x );
-	returns the natural logarithm ln of x
-*/
 ENTRY fp64_log
 ENTRY_DOUBLE log logl
 	XCALL _U(fp64_log2)

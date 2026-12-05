@@ -69,6 +69,16 @@
 #define SPH SPH_IO_ADDR
 
 
+#define SREG_I_BIT  7
+#define SREG_T_BIT  6
+#define SREG_H_BIT  5
+#define SREG_S_BIT  4
+#define SREG_V_BIT  3
+#define SREG_N_BIT  2
+#define SREG_Z_BIT  1
+#define SREG_C_BIT  0
+
+
 ;;; Create an entry as used / expected by libgcc / GCC.
 .macro  GCC_ENTRY name
 	.global	\name
@@ -244,7 +254,7 @@
 ;;; Polynomial coefficients
 ;;; are stored in a "compressed" 8-byte format and expanded by powser
 ;;; on the fly to the 10-byte format used by the arithmetic.
-;;; * The exponent is biased with -1 and stored as int7_t in
+;;; * The exponent is unbiased and stored as int7_t in
 ;;;   bits 7...1 of the last byte.
 ;;; * The sign is stored in bit 0 of the last byte.
 ;;; * The LSBit of the mantissa of the highest coefficient flags
@@ -252,7 +262,7 @@
 ;;;   coefficient is 1.0 and not stored.
 
 #define C(s, m6, m5, m4, m3, m2, m1, m0, ex) \
-	m6, m5, m4, m3, m2, m1, m0, ((ex - 1) << 1) | ((1 - s##1) >> 1)
+	m6, m5, m4, m3, m2, m1, m0, ((ex) << 1) | ((1 - s##1) >> 1)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

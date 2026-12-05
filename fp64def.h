@@ -54,6 +54,15 @@ Registers
 #define FP_ILOGB0		(0x8800)
 #define FP_ILOGBNAN		(0x87ff)
 
+// The values splitA will assign to rAE1 when the converted value is
+// an Inf or a NaN, respectively.  They can be used to discriminate
+// special cases like in the preamble of fp64_div.  These values are
+// independent of the 0x7f that accurs in the MSByte of IEEE Inf / NaN,
+// though they should not collide with hi8(-1074..1023) as achievable
+// by unpacking IEEE double.
+#define X_INF	0x7f
+#define X_NAN	(1 + X_INF)
+
 // general pointer registers
 #define XL  r26
 #define XH  r27
