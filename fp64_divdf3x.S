@@ -68,7 +68,7 @@ FUNCTION __fp64_divdf3x
 	XJMP	_U(__fp64_infp)		; B finite, A = ±Inf: case 3, 6 --> return ±Inf
 
 	;; B is ±Inf, cases 4,5,7
-	cpi rAE1, 0x7f				; A = ±Inf ?
+	cpi rAE1, X_INF				; A = ±Inf ?
 	breq	.L_nanp				; yes, case 4: ±Inf/±Inf = NaN
 
 	; finite / Inf, cases 5,7: x / Inf = 0

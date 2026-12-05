@@ -65,9 +65,9 @@ FUNCTION __fp64addsf3x
 	; from now on, neither A nor B are NaN
 	; so one or both are +Inf/-Inf
 	; check whether both are Inf
-	cpi rAE1, 0x7f
+	cpi rAE1, X_INF
 	brne	.L_infB				; A is not Inf --> B has to be Inf (case 5)
-	cpi rBE1, 0x7f				; A is ±Inf, so check whether B is also ±Inf
+	cpi rBE1, X_INF				; A is ±Inf, so check whether B is also ±Inf
 	brne	.L_infp				; B is finite --> return A Inf (case 4)
 	;; split3 did T = sign(A^B)
 	brtc .L_infp				; same sign: +Inf ± ±Inf, -Inf ∓ ±Inf

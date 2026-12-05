@@ -143,9 +143,9 @@ ENTRY	__fp64_split3
 	   Bits 51-0: mantissa M without leading 1 bit
    Return:
 	rAE1, rAE0 - exponent:
-		-1074..1023		for finite numbers
-		0x7f.. 			for ±Inf
-		0x80.. 			for NaN
+		-1074..1023			for finite numbers
+		0x7f.. = X_INF..	for ±Inf
+		0x80.. = X_NAN..	for NaN
 	rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa:
 		Subnormals are expanded as ordinary numbers, i.e. 1.0 leads mantissa
 		0b0..			for ±0
@@ -216,13 +216,13 @@ ENTRY   __fp64_splitA
 	rjmp .L_clc_ret				; norm2 sets Z
 
 7:	;; Biased exponent is 0x7ff, so A is NaN or ±Inf.
-	;; NaN: Set C = 1, Z = 0, rAE1 = 0x80, mant = 0b1..
-	;; Inf: Set C = 1, Z = 1, rAE1 = 0x7f, mant = 0b1..
+	;; NaN: Set C = 1, Z = 0, rAE1 = X_NAN = 0x80, mant = 0b1..
+	;; Inf: Set C = 1, Z = 1, rAE1 = X_INF = 0x7f, mant = 0b1..
 	XCALL _U(__fp64_cpc0A5)	; mantissa = 0 ?
 	cpc	r1, rA6				; C = 0 iff mantissa == 0, i.e. A = ±Inf
-	ldi rAE1, 0x7f
+	ldi rAE1, X_INF
 	adc rAE1, r1			; Inf -> rAE1 = 0x7f, NaN -> rAE1 = 0x80
-	cpi rAE1, 0x7f			; Z = 1 iff Inf
+	cpi rAE1, X_INF			; Z = 1 iff Inf
 	ldi rA6, 0xee			; something negative so mant MSBit is set
 	rjmp .L_sec_ret			; set C = 1 to indicate "NaN or Inf"
 ENDFUNC

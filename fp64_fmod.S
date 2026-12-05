@@ -83,7 +83,7 @@ ENTRY_DOUBLE fmod fmodl
 0:	brne .L_nanp				; NaN has priority, so result is NaN, cases 1&2
 
 	; from  now on, neither A nor B are NaN, so one or both are +Inf/-Inf
-	cpi rAE1, 0x7f				; A = ±Inf?
+	cpi rAE1, X_INF				; A = ±Inf?
 	breq	.L_nanp				; yes: cases 3,4,5
 
 	; A is not Inf, so B must be Inf, cases 6,7 --> return A

@@ -99,12 +99,12 @@ FUNCTION fp64_atan2
 
 	; b C=1 Z=1: now either A is +/-Inf and B is any != NaN
 	;			  or A is 0 or finite and B is +/- Inf
-	cpi rAE1, 0x7f
+	cpi rAE1, X_INF
 	brne .L_0orPI		; case 3a-3d: A finite, B = ±Inf --> return +0 or +PI
 
 	; case 3b&3c: A is +/-Inf, B is any != NaN
 	; is B also +/- Inf?
-	cpi rBE1, 0x7f
+	cpi rBE1, X_INF
 	breq .L_inf_inf				; yes, case 3e: A = ±Inf, B = ±Inf
 
 	; case 3c: A = ±Inf, B finite --> atan2(A,B) will be handled via atan(A/B)
