@@ -68,6 +68,9 @@ ENTRY_DOUBLE sqrt sqrtl
 
 ENTRY __fp64_sqrt_pse
 
+	sbrs rA6, 7
+	ret							; 0 --> 0
+
 #define	msk6	rA7
 #define msk5	rR5
 #define msk4	rR6
