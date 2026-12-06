@@ -49,9 +49,9 @@ ENTRY fp64_int64_to_float64
 ENTRY __fp64disd
 GCC_ENTRY __floatdidf
 	bst rA7, 7					; set sign
-	brtc	1f
+	brtc	.L_common
 	XCALL	_U(__negdi2)		; if x < 0, negate x (routine from libgcc)
-1:	XJMP	_U(__fp64_di2sd)	; do conversion
+	rjmp	.L_common			; do conversion
 
 /* float64_t __fp64unsdisd ( unsigned long long x );
    float64_t fp64_uint64_to_float64( uint64_t x );
@@ -69,7 +69,7 @@ ENTRY __fp64unsdisd
 GCC_ENTRY __floatundidf
 	clt							; result sign = +
 
-__fp64_di2sd:
+.L_common:
 	clr rAE0					; exponent = 0
 	clr rAE1
 	XCALL _U(__fp64_cpc0A5)		; A = 0?
@@ -90,29 +90,8 @@ __fp64_di2sd:
 	brne 1b
 	rjmp .L_round
 
-	; check: is fast shift possible?
-2:
-	tst rA6						; highest byte = 0 ?
-	brne 4f						; no, normalise result
-								; yes, do fast shift to left
-	subi	rAE0, 8				; exponent -= 8 for shift of 8 bits
-	mov rA6, rA5
-	mov rA5, rA4
-	mov rA4, rA3
-	mov rA3, rA2
-	mov rA2, rA1
-	mov rA1, rA0
-	ldi rA0, 0
-	rjmp 2b						; loop until one bit is set
-								; (loop will terminate, as it is guaranteed that A <> 0)
+2:	XCALL _U(__fp64_norm2)
 
-	; rA6 is not 0.	 It is needed shift to left by 0..7 positions.
-4:	brmi	.L_round			; stop, if topmost bit is set
-	dec rAE0					; exponent -= 1
-	XCALL _U(__fp64_lslA)		; A <<= 1
-	rjmp 4b
-
-	; Round and pack
 .L_round:
-	XJMP _U(__fp64_rpretA)
+	XJMP _U(__fp64_rpretA)		; Round and pack
 ENDFUNC
