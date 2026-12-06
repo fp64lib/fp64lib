@@ -71,7 +71,7 @@
 	3) Similar applies to short stretches of expanded arithmetic as
 	   performed by asin or log10 for example.
 
-	ldexp is the only case where exponents might overflow or underflow.  */
+	ldexp and powi are the only case where the exponent might overflow.  */
 
 
 /* <non_standard> __fp64_split3 (fp64 A, fp64 B);
