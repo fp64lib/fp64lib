@@ -46,40 +46,23 @@ ENTRY __fp64_10pown
 	ldi YL, 3					; pot_exp2 = 3	// first 3 bits of pot are the leading bits
 	clr YH
 
-	LPMX_INIT ZL, .L_10			; pot = 10 << 60
-
 	bst XH, 7					; neg = 0
 	brtc 0f						; if( n < 0 ) {
-	neg XH						;	neg = 1; n = -n
-	neg XL						;
-	sbci XH, 0
-	adiw ZL, 8					;	pot = 0.1 << 63
+	NEG2 XL						;	neg = 1; n = -n
 
-#ifdef LPMX_USES_RAMPZ
-	ldi rB6, hh8(.L_10)
-	adc rB6, r1					; mind carry from ADIW above
-	out RAMPZ_IO_ADDR, rB6
-#endif /* RAMPZ */
-
-0:	LPMX rB7, Z+				; load pot with 10.0 or 0.1
-	LPMX rB6, Z+
-	LPMX rB5, Z+
-	LPMX rB4, Z+
-	LPMX rB3, Z+
-	LPMX rB2, Z+
-	LPMX rB1, Z+
-	LPMX rB0, Z+
-
-	LPMX_FINI r1
-
-	clr rAE1					; exp2 = 0 // exponent of result in base 2
-	clr rAE0
-
+0:	XCALL _U(__fp64_szero)
 	ldi rA7, 0x80				; res = 1 << 63 // res = 1.0
-	clr rA6
-	X_movw rA4, rAE0
-	X_movw rA2, rAE0
-	X_movw rA0, rAE0
+	X_movw rAE0, rA0			; exp2 = 0 // exponent of result in base 2
+
+	XCALL _U(__fp64_movBA)		; n ≥ 0 --> pot = 10 << 60
+	ldi rB7, 0xa0
+	brtc 1f
+	ldi	rB7, 0xcc				; n < 0 --> pot = 0.1 << 63 = 0xcc..ccd
+	ldi	rB6, 0xcc
+	X_movw rB4, rB6
+	X_movw rB2, rB6
+	X_movw rB0, rB6
+	inc rB0
 
 1:	adiw XL, 0					; while( 0 != n ) {
 	breq 3f
@@ -129,9 +112,7 @@ ENTRY __fp64_10pown
 	rjmp 1b						; repeat until n is 0
 
 3:	brtc 4f						; if( neg )
-	neg rAE1					;	exp2 = -exp2;
-	neg rAE0
-	sbci rAE1, 0
+	NEG2 rAE0					;	exp2 = -exp2;
 
 4:	pop YH
 	pop YL
@@ -163,13 +144,3 @@ ENTRY fp64_10pown
 1:
 	XJMP _U(__fp64_popBCret)	; restore register set and return
 ENDFUNC
-
-PGMX_SECTION (fp64.10pown)
-
-OBJECT .L_10	; 10.0
-	.byte 0xa0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-ENDOBJ .L_10
-
-OBJECT .L_01	; 0.1
-	.byte 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcd
-ENDOBJ .L_01
