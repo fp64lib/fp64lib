@@ -80,10 +80,6 @@ FUNCTION fp64_atan
 .L_inf:
 	XJMP _U(__fp64_pi2)
 
-	; case 2: 0 --> 0
-.L_zero:
-	XJMP _U(__fp64_szero)		; no: return 0.0 for asin
-
 /*	float64_t fp64_atan( float64_t phi )
 	returns the arcus tangens of phi (inverse function to fp64_tan(x))
 */
@@ -91,7 +87,6 @@ ENTRY fp64_atan
 ENTRY_DOUBLE atan atanl
 	XCALL _U(__fp64_splitA)
 	brcs .L_nan					; NaN or +/- INF
-	breq .L_zero				; x = 0 --> result of atan = 0
 
 	bld rA7, 7					; save sign of x
 	push rA7
