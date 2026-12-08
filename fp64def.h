@@ -94,54 +94,15 @@ Registers
 #define	rC1	r3
 #define	rC0	r2
 
-/* register set for extended precision in fmod */
-#define	rAx11	rA7
-#define	rAx10	rA6
-#define	rAx9	rA5
-#define	rAx8	rA4
-#define	rAx7	rA3
-#define	rAx6	rA2
-#define	rAx5	rA1
-#define	rAx4	rA0
-#define	rAx3	rC3
-#define	rAx2	rC2
-#define	rAx1	rC1
-#define	rAx0	rC0
-
-#define	rBx11	rB7
-#define	rBx10	rB6
-#define	rBx9	rB5
-#define	rBx8	rB4
-#define	rBx7	rB3
-#define	rBx6	rB2
-#define	rBx5	rB1
-#define	rBx4	rB0
-#define	rBx3	rC7
-#define	rBx2	rC6
-#define	rBx1	rC5
-#define	rBx0	rC4
-
-
-// Warning: if rDx is used then rAEx, rBEx, rExp2x, rExp10x, Xx/Yx/Zx can not be used
-//			and especially r1 is no longer == 0!!!!
-#define rD7 ZH
-#define rD6 ZL
-#define rD5 YH
-#define rD4 YL
-#define rD3 XH
-#define rD2 XL
-#define rD1 r1
-#define rD0 r0
-
 // aliases for conversion algorithms to/from decimal
 #define rExp2L	ZL
 #define rExp2H	ZH
 #define rExp10L	XL
 #define rExp10H	XH
 
-// scratch registers used in multiplication...
+// scratch registers used in multiplication and division
+// the order of the definitions DOES matter due to MOVW
 #define rZero r5
-// ...and in division, where the order of the definitions DOES matter
 #define rR8 r6
 #define rR7 r7
 #define rR6 r8
