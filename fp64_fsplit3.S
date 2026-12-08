@@ -203,12 +203,6 @@ ENTRY   __fp64_splitA
 	ret							; C = 0, Z = 0
 
 6:	;; A is zero or subnormal, biased exponent is 0.
-	;; Check whether A is subnormal.
-	XCALL _U(__fp64_cpc0A5)		; C = 1 if one of Ax > 0
-	cpc	r1, rA6					; C = 1 if A is not a zero
-	breq .L_ret					; return if ±0
-
-	;; If ≠ ±0 --> subnormal, shift to align mantissa for leading 1.
 	subi rAE0, lo8(1023 - 4)	; un-bias exponent with extra +4 to account for
 	sbci rAE1, hi8(1023 - 4)	; starting position of encoded mantissa
 

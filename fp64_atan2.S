@@ -111,7 +111,7 @@ FUNCTION fp64_atan2
 	push rA7					; save sign of A
 	bst rA7, 7					; sign of result is depending on sign of y
 	mov r0, r1					; set indicator to 0x00 = add nothing
-	ori rA6, 0x80				; make +/-Inf a really big number
+	ldi rAE1, 0x40				; make +/-Inf a really big number
 	ori rB6, 0x80				; handle also the case of B == 0 or B subnormal
 	rjmp .L_div
 

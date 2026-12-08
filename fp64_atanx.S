@@ -100,9 +100,7 @@ ENTRY_DOUBLE atan atanl
 	push YH
 	push YL
 
-	tst rA6						; |x| < 1.0?
-	brpl 10f					; yes: |±0| < 1.0
-	tst rAE1
+	tst rAE1					; |x| < 1.0?
 	brmi 10f					; yes: negative exponent --> |x| < 1
 
 1:	; here: |x| ≥ 1.0
