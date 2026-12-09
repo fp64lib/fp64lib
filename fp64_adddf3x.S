@@ -60,273 +60,188 @@ FUNCTION __fp64addsf3x
 	; 6b  |	0	  |	any  |	any  | -any | -any ok
 	; 7	  |	any  |	0	 |	any  | any  | any ok
 
-0:	brne	.L_nan				; as NaN has priority, result will be NaN (cases 1&2)
+.L_nf:							; A or B is non-finite
+	brne	.L_nanp				; NaN has priority, so return NaN (cases 1&2)
 	; from now on, neither A nor B are NaN
 	; so one or both are +Inf/-Inf
 	; check whether both are Inf
-	XCALL	_U(__fp64_pscA)
-	;call __fp64_saveA
-
+	cpi rAE1, X_INF
 	brne	.L_infB				; A is not Inf --> B has to be Inf (case 5)
-	XCALL	_U(__fp64_pscB)		; A is +/-Inf, so check whether B is also +/-Inf
-	brcc	.L_inf				; B is finite --> return A Inf (case 4)
-	eor r0, rA7					; split3 put sign(A^B) in rA7.7; r0.7: do sub?
-	brpl .L_inf					; +Inf ± ±Inf, -Inf ∓ ±Inf
+	cpi rBE1, X_INF				; A is ±Inf, so check whether B is also ±Inf
+	brne	.L_infp				; B is finite --> return A Inf (case 4)
+	;; split3 did T = sign(A^B)
+	brtc .L_infp				; same sign: +Inf ± ±Inf, -Inf ∓ ±Inf
 	;; -Inf ± ±Inf, +Inf ∓ ±Inf
 	; case 3a/3d: Inf + Inf with different sign, return NaN
-.L_nan:
-	sec							; C=1: signal packed result
+.L_nanp:
 	XJMP	_U(__fp64_nanp)
-
-	; recover sign(a)
-	; for addition: T = sign(a) ^ sign(b), rB7.7 = sign(b)
-	; for subtraction: T = sign(a) ^ sign(-b), rB7.7 = sign(-b)
-.L_sign:
-	bld		rA7, 7				; get sign(a) ^ sign(b)
-	sbrc	rB7, 7				; if sign(b) not set, rA7 reflects sign(a)
-	subi	rA7, 0x80			; else get rid of sign(b)
-	bst		rA7, 7				; T and rA7 now contains sign(a)
-	ret
-
-	; cases 3b/3c Inf + Inf with same sign
-	; case 4: Inf + Any -> return Inf with sign of A
-.L_inf:
-	rcall .L_sign				; recover sign(a)
-	rjmp  .L_infp				; return Inf with sign(a)
 
 	; case 5: Any + Inf -> return Inf with sign of B
 .L_infB:
-	sub		rB7, r0				; if mode is sub, reverse sign of B
-	bst		rB7, 7				; determine sign based on B
+	mov rA7, rB7				; return Inf with sign(B)
 .L_infp:
-	sec							; C=1: signal packed result
-	XJMP	_U(__fp64_infp)		; return Inf
+	bst rA7, 7					; T = sign(a)
+	XJMP	_U(__fp64_infp)		; pop B and return Inf with sign T
 
-	/*
-	float64_t fp64_sub( float64_t A, float64_t B )
+/*	float64_t fp64_sub( float64_t A, float64_t B )
 	Subtracts two 64-bit floating point numbers
 	and rounds result to a 64-bit floating point number
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A - B
-	*/
+*/
+
 ENTRY fp64_sub
 GCC_ENTRY __subdf3
-	clr r0
-	sec
-	ror r0						; set mode to subtraction = 0x80
+	ldi XL, 0x80				; will flip sign(B) for subtraction
 	rjmp 1f
 
-	/*
-	float64_t fp64_add( float64_t A, float64_t B )
+/*	float64_t fp64_add( float64_t A, float64_t B )
 	Adds two 64-bit floating point numbers
 	and rounds result to a 64-bit floating point number
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A + B
-	*/
+*/
+
 ENTRY fp64_add
 GCC_ENTRY __adddf3
 ENTRY __fp64_adddf3x
-	clr r0						; set mode to addition
+	clr XL						; don't flip sign(B) for addition
 1:	XCALL _U(__fp64_pushB)
-	XCALL _U(__fp64_split3)		; split A and B into parts for exponent and mantissa
-	brcs	0b					; A or B is NaN and/or InF --> manage special cases
+	eor rB7, XL					; turn subtraction into addition of negated
+	XCALL _U(__fp64_split3)		; split A and B into exponent and mantissa
+	brcs	.L_nf				; A or B is NaN and/or InF --> special cases
 	breq	11f					; A is 0 --> result is B, case 11
-	XCALL _U(__fp64_isBzero)
-	brne	2f					; A and B are != 0 --> check whether A > B
+	tst rB6
+	brmi	2f					; A and B are != 0 --> check whether A > B
 								; B is 0, case 12
-	rcall	.L_sign				; recover sign(A), as B might be -0
+	bst rA7, 7					; T = sign(A)
 	rjmp	12f
 
-2:	rcall __fp64_add_pse_r0
-	XCALL _U(__fp64_popB)
-	brcs .L_sign				; C=1: result already packed
-	XJMP _U(__fp64_rpretA)		; round, pack result and return
+2:	rcall __fp64_add_pse
+	rjmp 12f					; pop B; round, pack and return A
 
-11:	XCALL _U(__fp64_isBzero)
-	brne 110f  					; case 6a: (+/-0) +/- (+/-0) is always +0
-	clt
-	rjmp 12f
+11:	sbrs rB6, 7				 	; B = 0 ?
+	cbr rB7, 0x80  				; case 6a: ±0 +/- ±0 is always +0
 
-	; case 6b: A is 0 --> result is B, sign depending on B and op
-110:sub rB7, r0					; reverse sign of B in case of a subtraction
+	; case 6b: A is 0 --> result is B, sign depending on B
 	bst rB7, 7					; set sign of result = sign(B)
 	XCALL _U(__fp64_movABx)		; so move B into A and return it
 
-12:	; case 7: B = 0 --> result is A
-	XCALL _U(__fp64_popB)
-	.sbrc_callj rA6, 7			; is A normal number ?
-	XJMP _U(__fp64_pretA)		; yes: result is already ok
-	XCALL _U(__fp64_lslA)
-	sbiw rAE0, 1
+	; case 7: B = 0 --> result is A
+12:	XCALL _U(__fp64_popB)
 	XJMP _U(__fp64_pretA)
 
-	/*
-	float64_t_intern __fp64_add_pse( float64_t_intern A, float64_t_intern B )
+/*	float64_t_intern __fp64_add_pse( float64_t_intern A, float64_t_intern B )
 	Adds two 64-bit floating point numbers, both numbers have to be finite,
 	no special case handling is done except handling subnormal numbers!
 	Input:
-		rA6.rA5.rA4.rA3.rA2.rA1.rA0		significand of A
-		rAE1.rAE0						exponent of A
-		rA7								sign of A
-		rB6.rB5.rB4.rB3.rB2.rB1.rB0		significand of B
-		rBE1.rBE0						exponent of B
-		rB7								sign of B
-		T								sign(a^b)
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A in expanded form
+		rB6.rB5.rB4.rB3.rB2.rB1.rB0  rBE1.rBE0		B in expanded form
+		rA7.7							sign of A
+		rB7.7							sign of B
 	Return:
-		C								flags overflow --> output is packed
-		T								sign of result if C=0
-		rA6.rA5.rA4.rA3.rA2.rA1.rA0		significand of A+B, if C=0
-		rAE1.rAE0						exponent of A+B, if C=0
-		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result of A+B, if C=1
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A + B in expanded form
+		rA7.7										sign(A + B)
+		T											sign(A + B)
+*/
 
-
-	*/
 ENTRY __fp64_sub_pse
-	clr r0
-	sec
-	ror r0						; set mode to subtraction = 0x80
-	rjmp __fp64_add_pse_r0
+	subi rB7, 0x80				; subtract B by adding -B
 
 ENTRY __fp64_add_pse
-	clr r0						; set mode to addition
-	; internal entry point, r0 must be set to 0x00 for add or 0x80 for sub
-__fp64_add_pse_r0:
-	; normal case, A and B are both finite
-    ; the following table shows, how the sign of the
-	; result depends on the sign of the two operands A & B
-	;  case   | A  |  B |     A+B     | A+B op |    A-B      | A-B op
-	;---------+----+----+-------------+--------+-------------+--------
-	;1. A > B | >0 | >0 | >0 =sign(A) |  add   | >0 =sign(A) |  sub
-	;2. A > B | >0 | <0 | >0 =sign(A) |  sub   | >0 =sign(A) |  add
-	;3. A > B | <0 | >0 | <0 =sign(A) |  sub   | <0 =sign(A) |  add
-	;4. A > B | <0 | <0 | <0 =sign(A) |  add   | <0 =sign(A) |  sub
-	;5. A < B | >0 | >0 | >0 =sign(B) |  add*  | <0 =-sign(B)|  sub*
-	;6. A < B | >0 | <0 | <0 =sign(B) |  sub*  | >0 =-sign(B)|  add*
-	;7. A < B | <0 | >0 | >0 =sign(B) |  sub*  | <0 =-sign(B)|  add*
-	;8. A < B | <0 | <0 | <0 =sign(B) |  add*  | >0 =-sign(B)|  sub*
-	;9. A = B | any| any|    =sign(B) |  add   | =0          |  zero
-	;10.A =-B | any| any| =0          |  zero  |    =sign(B) |  add
-	;11.A = 0 |  0 | any|    =sign(B) |  swap  |    =-sign(B)|  swap
-	;12.B = 0 | any|  0 |    =sign(A) |  none  |    =sign(A) |  none
-	; * swap arguments before performing op
-	;
-	; this leads to the following algorithm for sign and op (cases 1-8)
-	; op = "A+B" ? add : sub;
-	; sign = sign(A)	// cases 1-4
-	; if( fabs(A) < fabs(b) ) { // cases 5-8
-	;	sign = (op == add) ? sign(b) : -sign(b);
-	;	swap(A,B);
-	; }
-	; if( sign(A) != sign(b) ) // cases 2,3,6,7
-	;	op = (op == add) ? sub : add;
-	;
-	; sign of result will be stored in T flag of SREG
-	; op will be stored in bit 7 of r0, so subi r0, 0x80 will reverse the operation
 
-    ; compare fabs(A) and fabs(B), both being != 0, cases 1-8
+	eor rA7, rB7				; T = 1 iff signs differ
+	bst rA7, 7
+	eor rA7, rB7
+
+	/*  We use the following algorithm:
+
+		IF B = 0
+			return A
+		IF A = 0
+			return B
+		(A + B).sign = |A| ≥ |B| ? A.sign : B.sign
+		(A + B).mant = A.sign == B.sign ? A.mant + B.mant : |A.mant - B.mant|
+	*/
+	mov r0, rA7					; r0.7 = A.sign
+	tst rB6						; BX == 0?
+	brpl .L_ret					; yes: return AX unchanged
+	tst rA6						; AX == 0?
+	brmi .L_non0
+	bst rB7, 7					; yes: result sign = B.sign
+	XJMP _U(__fp64_movABx)		;      return B
+
+.L_non0:
+	;; compare |A| and |B|, both being != 0, cases 1-8
 	XCALL _U(__fp64_cpcAB)
 	cpc	rAE0, rBE0
 	cpc rAE1, rBE1
-	brlo	3f					; fabs(A) < fabs(B) --> swap A and B, cases 5-8
-	brne	14f					; fabs(A) > fabs(B) --> adjust, then add, cases 1-4
+	breq	.L_same				; |A| = |B|: go test cases 9, 10
+	brge	14f					; sign(A + B) = |A| ≥ |B| ? A.sign : B.sign
+	mov r0, rB7					; sign(A + B) = B.sign since B dominates
+	XCALL _U(__fp64_swapAB)		; make sure A.mant > B.mant
 
-	; cases 9&10: fabs(A) = fabs(B)
-	bld rA7, 7					; rA7 = sign(a) ^ sign(b)
-	sub rA7, r0					; reverse sign of B in case of a subtraction
-	sbrc rA7, 7					; case 9 for add (A+A) or case 10 for sub (-A - A)
-	rjmp .L_zr					; case 9 for sub (A+ -A) or case 10 for sub  (A - -A) --> result is 0.0
-	clr r0						; op = add for both cases
-	rcall .L_sign				; A determines sign of result
-	rjmp 6f						; start immediately with add or sub
-
-14: ; cases 1-4, fabs(A) > fabs(b)
-	bld rA7, 7
-	sbrc rA7, 7					; sign(a) != sign(b), cases 2,3
-	eor r0, rA7					; yes, we have to do swap the operation
-	rcall .L_sign				; sign(result) = sign(A)
-	rjmp 4f
-
-	; fabs(a) < fabs(b)  --> swap A and B, cases 5-8
-3:	sub rB7, r0					; reverse sign of B in case of a subtraction --> B becomes -B in subtraction
-	brtc 33f
-	com r0
-33:	bst rB7, 7					; set sign of result = sign(B) or sign(-B)
-
-	XCALL _U(__fp64_swapAB)		; swap A  & B
-
-	; from now on, fabs(A) > fabs(b), A != 0, B != 0
-	; T = sign(result), r0 = op
-4:
+14:	;; From now on, A.mant > B.mant, A ≠ 0, B ≠ 0
+	;; r0.7 = sign(result)
+	;; Add if same signs (T = 0), sub if signs differ (T = 1)
 	sub	rBE0, rAE0
 	sbc rBE1, rAE1				; expB = expb - expA
 	breq	6f					; exp(b) = exp(a) --> shift is not needed
-	cpi rBE1, 0xff
-	brcs	.L_ret				; A and B differ by more than 2^256 -> A is the result
-	cpi rBE0, -53
-	brcs	.L_ret				; A and B differ by more than 2^52 --> A is the result
+	cpi  rBE0, lo8(-53)
+	sbci rBE1, hi8(-53)
+	brlt	.L_ret				; A and B differ by more than 2^52 --> return A
 
 	; shift B >>= exp(a) - exp(b)
 	; align mantissa of B with A
-5:	lsr rB6			; mantissa B >>= 1
+	neg rBE0
+50:	subi rBE0, 8
+	brcs 51f
+	mov rB0, rB1				; mantissa B >>= 8
+	mov rB1, rB2
+	mov rB2, rB3
+	mov rB3, rB4
+	mov rB4, rB5
+	mov rB5, rB6
+	clr rB6
+	rjmp 50b
+51:	subi rBE0, -8
+	breq 6f
+
+52:	lsr rB6						; mantissa B >>= 1
 	ror rB5
 	ror rB4
 	ror rB3
 	ror rB2
 	ror rB1
 	ror rB0
-	subi rBE0, -1
-	brne 5b
+	dec rBE0
+	brne 52b
 
-6:	; B is now properly shifted for addition --> start real add or sub action
-	sbrs r0, 7	  				; operation = sub?
-	rjmp	.L_add				; no, goto addition
-	XCALL _U(__fp64_subAB)		; yes, compute A -= B
-7:
-	brmi	.L_ret	; topmost bit is still set, so in A is the final result,
+6:	;; mant B is now properly aligned --> start very add or sub
+	brtc	.L_add				; same signs --> goto addition
 
-	sbiw rAE0, 1
-	breq 8f						; underflow --> subnormal handling
-	brcs 8f
-
-	XCALL _U(__fp64_lslA)
-	rjmp 7b
-
-8:	; subnormal number:
-	; 	exponent is already zero
-	; 	significand is already in correct position
-	; so everything is fine, just return
-	XCALL _U(__fp64_lslA)
-	rjmp .L_clc_ret
-
-	; result is in T (sign), AE1.rAE0 (exp) and rA6.rA5.rA4.rA3.rA2.rA1.rA0 --> return it
-.L_ret:
-	tst rA6						; is topmost bit set?
-	brpl 8b						; no, subnormal number --> adjust result
-.L_clc_ret:
-	clc							; C=0 --> no error, caller has to pack result
-	ret
-
-.L_zr:	; exponent is zero, but topmost bit is still not set --> subnormal number
-	; or A+(-A)
-	XCALL _U(__fp64_zero)		; return 0
-	X_movw rAE0, rA0			; also in internal format
-	rjmp .L_clc_ret
+	XCALL _U(__fp64_subAB)		; different signs --> do subtraction
+	XCALL _U(__fp64_norm2)		; normalize again
+	rjmp .L_ret
 
 .L_add:
 	XCALL _U(__fp64_addAB)		; add B to A
-	brcc	.L_ret				; no overflow occurred, so A is already the final result, including subnormals
-	ror  rA6
-	XCALL _U(__fp64_rorA5) 		; overflow --> shift mantissa of result with 1st bit set (could be discarded)
+	brcc	.L_ret				; no overflow, so A is the final result
+	ror  rA6 					; overflow --> normalize again
+	XCALL _U(__fp64_rorA5)
+	adiw rAE0, 1				;              increase exponent by 1
 
-	adiw rAE0, 1				; increase exponent by 1
-	cpi	rAE0, 0xff				; did we get overflow (exp == 0x7ff) ?
-	brne .L_ret					; no -> return A
-	cpi rAE1, 0x7
-	brne .L_ret					; no -> return A
+.L_ret:
+	;; Result is in r0.7 (sign), rAE (expo) and rA6..rA0 (mant)
+	mov rA7, r0					; install sign in rA7
+	bst rA7, 7					; install sign in T
+	ret
 
-	rcall .L_sign				; yes, return inf with recovered sign(a)
-	sec							; C=1: already packed result
-	XJMP _U(__fp64_inf)
+.L_same:
+	;; cases 9, 10: |A| = |B|
+	brtc .L_add					; sign(A) = sign(B): start immediately with add
+	clr rA6						; A + -A --> return 0 in internal form rA6.7 = 0
+	rjmp .L_ret
 ENDFUNC

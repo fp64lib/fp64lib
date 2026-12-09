@@ -31,90 +31,83 @@
 
 FUNCTION __fp64_pretA
 
-/* float_64 __fp64_rpretA(non-standard A );
-     Internal function to round a 64-bit float point number and
-	 pack it from internal format into external IEEE 754 format
-	 This routine does NOT handle special cases INF and NaN.
-	 Lower 3 bits of rA0 are used for rounding (round to even)
+/* See fp64_fsplit3.S for an overview of the expanded format.
+
+   float_64 __fp64_rpretA( non-standard A );
+     Internal function to round a 64-bit floating point number and
+	 pack it from internal format into external IEEE 754 format.
 
    Input:
      rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa of A,
 	 rAE1.rAE0					 - exponent of A
 	 T							 - sign of A
    Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 formaz
+     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 format
      XL, XH - untouched
  */
 
 ENTRY __fp64_rpretA
 	clc					; default: do not take carry into account
 ENTRY __fp64_rcpretA
-	sbrs rA0, 2			; does rounding occur?
-	rjmp __fp64_pretA 	; no, pack result
-	;rjmp 0f
 
-	sbrc rA1, 1
-	rjmp 1f				; guard bit 1 set --> round up
-	brcs 1f				; carry as guard bit -1 is set --> round up
-	sbrs rA0, 0			; guard bit 1 is clear. what about guard bit 0
-	rjmp 0f				; guard bit 0 is also clear --> round to even
-	; at least one of the lower bits is set -> we have to round up
-1:	subi rA0, (-0x08)	; increase first bit of 53-bit significand
-	brcs __fp64_pretA	; if no everflow, pack & return
-	sec					; handle overflow
-	adc rA1,r1
-	adc rA2,r1
-	adc rA3,r1
-	adc rA4,r1
-	adc rA5,r1
-	adc rA6,r1
-	brcc __fp64_pretA	; no overflow, everything fine
-
-	ror  rA6
-	XCALL _U(__fp64_rorA5) 	; overflow --> shift mantissa of result with 1st bit set (could be discarded)
-
-	adiw rAE0, 1			; increase exponent by 1
-	cpi	rAE0, 0xff			; did we get overflow (exp == 0x7ff) ?
-	brne __fp64_pretA		; no -> return A
-	cpi rAE1, 0x7
-	brne __fp64_pretA		; no -> return A
-	XJMP _U(__fp64_inf)		; yes -> return infinity
-
-0:	sbrs rA0, 3			; round to even
-	ori rA0, 0x08
-
-/* float_64 __fp64_pretA(non-standard A );
-     Internal function to pack a 64-bit float point number
-	 from internal format into external IEEE 754 format
-	 This routine does NOT handle special cases INF and NaN.
-	 lower 3 bits of rA0 are discarded/truncated --> round to 0
+/* float_64 __fp64_pretA( non-standard A );
+	 Internal function to pack a 64-bit floating point number
+	 from internal format into external IEEE 754 format.
+	 Lower 3 bits of rA0 are discarded/truncated --> round to 0
 
    Input:
-     rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa of A
+	 rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa of A
 	 rAE1.rAE0					 - exponent of A
 	 T							 - sign of A
    Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 formaz
+	 rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 format
  */
 
-ENTRY __fp64_pretA
-	; rcall __fp64_saveAB
-	adiw rAE0, 0	; test 1 for subnormal number: exponent == 0?
-	breq 2f			; yes, handle it
-	tst rA6			; test 2: do we have a leading 1 bit ?
-	brmi 3f			; yes --> normal number, start packing
-	clr rAE0		; no --> subnormal number, set exponent to 0
-	clr rAE1
-2:	XCALL _U(__fp64_lsrA)	; save topmost bit for subnormal number
-3:	XCALL _U(__fp64_lsrA)	; shift mantissa 3 bits to make room for exponent
-	XCALL _U(__fp64_lsrA)
-	XCALL _U(__fp64_lsrA)
 
-	swap rAE0		; exponent is 11 bits = 3 nibbles = e2.e1.e0
+ENTRY __fp64_pretA
+	.sbrs_callj rA6, 7			; zero?
+.L_szero:
+	XJMP _U(__fp64_szero)		; yes: return ±0
+
+	cpi rAE1, hi8(1023 + 1)		; expo exceeds max of 1023?
+	brge .L_inf			 		; yes: return ±Inf
+
+	subi rAE0, lo8(-1023)		; install exponent bias of 1023 = 0x3ff
+	sbci rAE1, hi8(-1023)
+	brmi .L_tiny				; biased exponent ≤ 0 --> becomes subnormal
+	breq .L_tiny0
+
+	ldi rA7, 3					; normal number: mantissa >>= 3 to encode it
+
+.Loop1:
+	;; Shift mantissa into place.
+	;; This loop runs at least once and sets C for rounding.
+	XCALL _U(__fp64_lsrA)		; also set C for rounding
+	dec rA7
+	brne .Loop1
+
+	adc rA0, r1					; round according to C
+	adc rA1, r1
+	adc rA2, r1
+	adc rA3, r1
+	adc rA4, r1
+	adc rA5, r1
+	adc rA6, r1
+	brHc 30f					; overflow into the high nibble?
+	sbiw rAE0, 0				; yes: shift mantissa into place again,
+	breq 20f					;      but only if no subnormal -> normal
+	lsr rA6						;	   transition occurred
+	XCALL _U(__fp64_rorA5)
+20:	;; Account for >>= 1 during rounding.  A biased exponent that transitions
+	;; from 0x7fe -> 0x7ff doesn't need extra treatment since the mantissa
+	;; is already zero, so ±Inf forms without any further ado.
+	adiw rAE0, 1
+
+30:	swap rAE0		; exponent is 11 bits = 3 nibbles = e2.e1.e0
 	swap rAE1		; rAE1.rAE0 is now e2.0.e0.e1
-	mov rA7,rAE0	; built top 8 bits of exponent, rA7 = e0.e1
+	mov rA7, rAE0	; built top 8 bits of exponent, rA7 = e0.e1
 	andi rA7, 0x0f	; start with 0.e1
-	or rA7,rAE1		; add it to e2.e1
+	or rA7, rAE1	; add it to e2.e1
 
 	andi rA6, 0x0f	; mask out leading 1 bit
 	andi rAE0, 0xf0	; as e0.0 in rAE0
@@ -122,4 +115,31 @@ ENTRY __fp64_pretA
 
 	bld	rA7, 7		; get sign
 	ret
+
+.L_tiny:
+	cpi  rAE0, lo8(-52)			; subnormal, even after rounding?
+	sbci rAE1, hi8(-52)
+	brlt .L_szero				; yes: too small -> return ±0
+.L_tiny0:
+	ldi rA7, 4					; determine shift offset for encoded mantissa
+	sub rA7, rAE0
+	clr rAE0					; subnormal's biased exponent is 0
+	clr rAE1
+
+.Loop8:
+	;; Loop bytes to avoid cycle hog for subnormals.
+	cpi rA7, 9					; make sure .Loop1 runs at least once so it
+	brlo .Loop1					; will set C for rounding
+	mov	rA0, rA1
+	mov	rA1, rA2
+	mov	rA2, rA3
+	mov	rA3, rA4
+	mov	rA4, rA5
+	mov	rA5, rA6
+	clr	rA6
+	subi rA7, 8
+	rjmp .Loop8
+
+.L_inf:
+	XJMP _U(__fp64_inf)
 ENDFUNC

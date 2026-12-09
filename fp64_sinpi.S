@@ -88,9 +88,8 @@ ENTRY __fp64_sinpi_pse
 	sbrs XL, 0					; odd quadrant?
 	rjmp 20f					; no: skip negating x mod 0.5
 	XCALL _U(__fp64_ldb_1)		; yes: BX = 1.0
-	dec rBE0					;      BX = 0.5
+	sbiw rBE0, 1				;      BX = 0.5
 	ldi	rA7, 0x80				;      rA7.7 = sign(AX) := 1 for subtraction
-	set							;      T = sign(A) ^ sign(B) = 1 ^ 0
 	XCALL _U(__fp64_add_pse)	;      AX -> 0.5 - AX
 20:
 	clt							; non-negative since  S : [0, 1/2] -> [0, 1]

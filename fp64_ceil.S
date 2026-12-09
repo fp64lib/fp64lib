@@ -77,8 +77,6 @@ ENTRY_DOUBLE ceil ceill
 	brcs .L_NaN					; handle cases 1&2: NaN and +INF
 	breq .L_zr					; case 4: return 0 for 0
 
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
 	tst rAE1
 	brmi .L_one					; 0 < x < 1, case 5, return 1.0
 	brne .L_ret					; |x| > 2^255, case 4, return x
@@ -124,8 +122,6 @@ ENTRY_DOUBLE ceil ceill
 	ldi rA6, 0x80				; create a new leading bit (due to overflow all other bits are 0)
 
 .L_ret:
-	subi rAE0, lo8(-1023)		; add base 1023
-	sbci rAE1, hi8(-1023)
 	XJMP _U(__fp64_pretA)		; pack and return x
 
 ENDFUNC

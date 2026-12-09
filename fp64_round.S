@@ -85,8 +85,6 @@ ENTRY_DOUBLE round roundl
 	brcs .L_NaN					; handle cases 1&2: NaN and +/-INF
 	breq .L_zr					; case 3: return 0 for 0
 
-	subi rAE0, lo8(1023)		; remove exponent bias: exp -= 1023
-	sbci rAE1, hi8(1023)
 	tst rAE1
 	brmi 0b						; |x| < 1, check for cases 5 & 6
 	brne .L_ret					; |x| > 2^255, case 4, return x
@@ -128,9 +126,6 @@ ENTRY_DOUBLE round roundl
 	ldi rA6, 0x80				; create a new leading bit (due to overflow all other bits are 0)
 
 .L_ret:
-	; rcall __fp64_saveAB
-	subi rAE0, -0xff			; add base 1023
-	sbci rAE1, -0x04
 	XJMP _U(__fp64_pretA)		; pack and return x
 
 ENDFUNC

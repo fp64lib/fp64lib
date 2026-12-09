@@ -156,38 +156,22 @@ ENTRY_DOUBLE asin asinl
 	push rAE0
 
 	XCALL _U(__fp64_muldf3_pse)
-	;; Increasing the exponent by 1 doesn't work for 0 and subnormals.
-	;; In these cases, x2 will be a very small, almost subnormal number.
-	;; Since x2 is tiny, the rational function maps x2 to 1.0 + x2 = 1.0,
-	;; and hence the algorithm works fine even though the ADIW doesn't.
-	adiw rAE0, 1				; x2 = 2*x1*x1
+	adiw rAE0, 1				; x2 = 2*x1^2,  won't overflow and works for 0
 	rjmp 12f
 
 21:
 	; x1 > 0.5
 	; compute x2 = 1 - x
 	; and put sqrt(2*x2) as factor on the stack
-	mov rA7, r1					; A = 1.0
-	ldi rA6, 0x80
-	mov rA5, r1
-	mov rA4, r1
-	X_movw rA2, rA4
-	X_movw rA0, rA4
-	ldi rAE0, 0xff
-	ldi rAE1, 0x03
-
-	clt							; clear sign
-	XCALL _U(__fp64_sub_pse)	; x2 = 1 - x1
-	clt
+	XCALL _U(__fp64_ldb_1)		; B = 1.0
+	sbr rA7, 0x80				; set sign: x1 -> -x1
+	XCALL _U(__fp64_add_pse)	; x2 = -x1 + 1 = 1 - x1
 
 	XCALL _U(__fp64_pushA)		; save x2 = 1 - x1
 	push rAE1
 	push rAE0
 
-	;; We have x2 != 0 since the case acos(1.0) got extra treatment.
-	;; And due to x2 = 1 - x1 it can never be subnormal.  Hence adding
-	;; 1 to x2's exponent in order to multiply it by 2 works in all cases.
-	adiw rAE0, 1				; 2*x2
+	adiw rAE0, 1				; 2*x2,  won't overflow and works for 0
 	XCALL _U(__fp64_sqrt_pse)	; factor = sqrt(2*x2)
 
 	pop rBE0					; retrieve x2
@@ -226,17 +210,17 @@ ENTRY_DOUBLE asin asinl
 	XCALL _U(__fp64_powser)		; res = horner( x2, coeff_zähler )
 	LPMX_FINI r1
 
-	pop rBE0					; retrieve Denominator x3 = horner( x2, coeff_nenner )
+	pop rBE0					; Denominator x3 = horner( x2, coeff_nenner )
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
 	XCALL _U(__fp64_divdf3_pse) ; res = res / x3
 
-	pop rBE0					; retrieve either x1 = fabs(x) or x1 = sqrt(2*fabs(x))
+	pop rBE0					; get x1 = |x| or x1 = sqrt(2*|x|)
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
-	XCALL _U(__fp64_muldf3_pse) ; res = res / x3 * x1 or res = res / x3 * sqrt(2*fabs(x))
+	XCALL _U(__fp64_muldf3_pse) ; res / x3 * x1 or res / x3 * sqrt(2*|x|)
 
 	lds r0, __sinFlags			; retrieve sign(x)
 	sbrc r0, 1					; acos?
@@ -249,24 +233,13 @@ ENTRY_DOUBLE asin asinl
 	XCALL _U(__fp64_ldb_pi2)
 	XCALL _U(__fp64_sub_pse)	; compute res - PI/2
 
-	lds r0, __sinFlags			; retrieve sign(x)
-	sbrs r0, 7					; if( sign )
-	rjmp 19f
-
-18:
-	bld rA7, 7					;	res = -res
-	subi rA7, 0x80
-
-19:
-	pop YL						; restore the used callee-saved registers
+19:	pop YL						; restore the used callee-saved registers
 	pop YH
 	XCALL _U(__fp64_popBC)
 
 	lds r0, __sinFlags			; retrieve sign(x)
-	sbrs r0,1					; asin?
-	bst r0, 7					; yes, return res*sign
-
-.L_retA:
+	sbrs r0, 1					; asin?
+	bst r0, 7					; yes, return res * sign
 	XJMP _U(__fp64_rpretA)		; return res
 
 23: ; handle acos  --> r0 bit 1 set
@@ -284,10 +257,8 @@ ENTRY_DOUBLE asin asinl
 	rjmp 25f					; yes, return -res + pi/2
 
 24: ; x < 0 --> either pi/2 + res or pi - res
-	sbrc r0, 0					; |x| <= 0,5?
-25:
-	subi rA7, 0x80				; no, change sign of res --> -res + pi
-	bst rA7, 7
+	sbrc r0, 0					; |x| <= 0.5?
+25:	subi rA7, 0x80				; no, change sign of res --> -res + pi
 	XCALL _U(__fp64_add_pse)	; compute res + pi/2 or -res + pi
 	rjmp 19b
 ENDFUNC

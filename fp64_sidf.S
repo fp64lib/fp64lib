@@ -40,7 +40,7 @@
      rA7.rA6.rA5.rA4					- an 'x' arg as unsigned 32-bit long
    Output:
      rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	- x converted to IEEE 754 64-bit format
-										  no overflow will occur, as 32bit long will
+										  no overflow occurs, as 32-bit int will
 										  always fit into the 53-bit significand
  */
 
@@ -76,13 +76,11 @@ GCC_ENTRY __floatsidf
 	X_movw rA0, rAE0			; set lower 32 bits to 0
 	X_movw rA2, rAE0
 
-	cp r1, rA4
-	cpc r1, rA5
-	cpc r1, rA6
-	cpc r1, rA7
+	sbiw rA6, 0					; value == 0 ?
+	sbci rA5, 0
+	sbci rA4, 0
 	brne 0f						; no, convert
 	ret							; yes, result is also 0 in IEEE notation
-
 
 0:	ldi rAE0, 23				; exponent of 00.80.00.00
 	tst	rA7						; if A >= 2^23
@@ -102,28 +100,23 @@ GCC_ENTRY __floatsidf
 
 	; rA7 is already 0
 	; check: is fast shift possible?
-2:
-	tst	rA6						; highest byte = 0 ?
-	brne 4f						; no, normalise result
+2:	tst	rA6						; highest byte = 0 ?
+3:	brne 5f						; no: normalize result bit-wise
 								; yes, do fast shift to left
 	subi rAE0, 8				; exponent -= 8 for shift of 8 bits
-	mov	rA6, rA5
-	mov	rA5, rA4
-	mov	rA4, rA3				; rA3 is 0
-	rjmp 2b						; loop until one bit is set
-								; (loop will terminate, as it is guaranteed that A <> 0)
+	or  rA6, rA5				; sets Z and N for following BRNE and BRPL
+	mov rA5, rA4
+	mov rA4, rA3				; rA3 is 0
+	rjmp 3b						; loop until at least one rA6 bit is set
 
 	; rA6 is not 0.  It is needed shift to left by 0..7 positions.
-4:	brmi .L_pack				; stop, if topmost bit is set
-	dec	rAE0					; exponent -= 1
-	lsl rA4						; A <<= 1, no action needed for rA3 and below as they are always 0
+4:	dec	rAE0					; exponent -= 1
+	lsl rA4						; A <<= 1, rA3..rA0 are always 0
 	rol rA5
 	rol rA6
-	rjmp 4b
+5:	brpl 4b						; loop until normalized (rA6.7 = 1)
 
 	; pack and return
 .L_pack:
-	subi rAE0, lo8(-1023)		; add exponent bias 0x3ff
-	sbci rAE1, hi8(-1023)
 	XJMP _U(__fp64_pretA)
 ENDFUNC
