@@ -202,7 +202,6 @@ float64_t fp64_tanpi( float64_t x ) __ATTR_CONST__; // C23
 
 // functions with 2 arguments
 float64_t fp64_copysign (float64_t x, float64_t y) __ATTR_CONST__;
-float64_t fp64_fmodx_pi2( float64_t x, unsigned long *np );
 float64_t fp64_ldexp( float64_t x, int exp ) __ATTR_CONST__;
 float64_t fp64_scalbln(float64_t x, long ex) __ATTR_CONST__; 	// [all added with C99]
 float64_t fp64_scalbn(float64_t x, int ex) __ATTR_CONST__; 		// [all added with C99], alias to ldexp
