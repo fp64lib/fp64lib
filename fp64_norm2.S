@@ -37,6 +37,7 @@ ENTRY __fp64_norm2
 	cpc r1, rA6
 	breq 9f
 
+ENTRY __fp64_norm2_non0
 	tst rA6
 0:	brne 2f
 	sbiw rAE0, 8			; exponent -= 8

@@ -90,7 +90,7 @@ GCC_ENTRY __floatundidf
 	brne 1b
 	rjmp .L_round
 
-2:	XCALL _U(__fp64_norm2)
+2:	XCALL _U(__fp64_norm2_non0)
 
 .L_round:
 	XJMP _U(__fp64_rpretA)		; Round and pack
