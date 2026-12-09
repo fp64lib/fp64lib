@@ -32,18 +32,6 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-/* float64_t fp64_sinh (float64_t x);
-	 The fp64_sinh() function returns the hyperbolic sine of x, which is
-	 defined mathematically as (exp(x) - exp(-x)) / 2.
- */
-
-FUNCTION fp64_cosh
-ENTRY fp64_sinh
-ENTRY_DOUBLE sinh sinhl
-	ldi XL, 0x80
-	rjmp .L_common
-
-
 /* float64_t fp64_cosh (float64_t x);
 	 The fp64_cosh() function returns the hyperbolic cosine of x, which is
 	 defined mathematically as (exp(x) + exp(-x)) / 2.
@@ -51,26 +39,20 @@ ENTRY_DOUBLE sinh sinhl
 
 ENTRY fp64_cosh
 ENTRY_DOUBLE cosh coshl
-	clr XL
-
-.L_common:						; calculate sinh or cosh, depending on XL
-	; A = exp(x))
-	sts .L_sign, XL
+	;; A = exp(x)
 	XCALL	_U(fp64_exp)
+	ldi XL, 0					; don't negate exp(-x)
+
+ENTRY __fp64_cosh_sinh_tail
 	XCALL _U(__fp64_pushB)		; preserve registers
+	XCALL _U(__fp64_movBA)		; save exp(x)
 
-	XCALL _U(__fp64_movBA)		; save exp(-fabs(x))
-
-	XCALL _U(fp64_inverse)		; calculate exp(fabs(x))
-	lds XL, .L_sign				; retrieve sign
-	sub rA7, XL					; for sinh, exp(-x) becomes -exp(-x)
-	XCALL _U(fp64_add)			; exp(x) +/- exp(-x)
+	eor rA7, XL					; adjust sign of exp(-x)
+	XCALL _U(fp64_inverse)		; calculate 1 / ±exp(x) = +-exp(-x)
+	XCALL _U(fp64_add)			; exp(x) ± exp(-x)
 	ldi rB7, hi8(-1)
 	ldi rB6, lo8(-1)
-	XCALL _U(fp64_ldexp)		; (exp(x) +/- exp(-x))*(2^-1)
+	XCALL _U(fp64_ldexp)		; (exp(x) ± exp(-x)) * 2^-1
 
 	XJMP _U(__fp64_popBret)		; restore registers and return
 ENDFUNC
-
-NOINIT_SECTION
-.L_sign:	.skip 1				; storage for saving sign
