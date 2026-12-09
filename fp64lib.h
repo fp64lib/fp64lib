@@ -183,6 +183,7 @@ float64_t fp64_asin( float64_t x ) __ATTR_CONST__;
 float64_t fp64_acos( float64_t x ) __ATTR_CONST__;
 float64_t fp64_log( float64_t x ) __ATTR_CONST__;
 float64_t fp64_exp( float64_t x ) __ATTR_CONST__;
+float64_t fp64_expm1( float64_t x ) __ATTR_CONST__;
 float64_t fp64_log10( float64_t x ) __ATTR_CONST__;
 float64_t fp64_exp10( float64_t x ) __ATTR_CONST__;
 float64_t fp64_pow10( float64_t x ) __ATTR_CONST__;
