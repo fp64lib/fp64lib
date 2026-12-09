@@ -56,6 +56,8 @@
 
 ENTRY __fp64_powser
 	bld rA7, 7					; save T flag as sign
+
+ENTRY __fp64_powser.signA7
 	XCALL _U(__fp64_movCA)		; save x
 	X_movw  YL, rAE0
 

@@ -29,6 +29,11 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
+#define F_SIGNX 7 // Sign of argument as provided to fp64_func
+#define F_HYPER 2 // 0 = elliptic,      1 = hyperbolic
+#define F_FUNC  1 // 0 = fp64_asin/h,   1 = fp64_acos/h
+#define F_MODE  0 // 0 = H to asin/h,   1 = H to acos/h  # must be bit 0
+
 /* float64_t fp64_acosh (float64_t x);
 	 The fp64_acosh() function returns the inverse hyperbolic cosine
 	 (a.k.a. area hyperbolic cosine) of x, which is defined mathematically as
@@ -39,18 +44,32 @@ FUNCTION fp64_acosh
 ENTRY fp64_acosh
 ENTRY_DOUBLE acosh acoshl
 	; check for x < 1
-	.sbrc_callj rA7, 7			; is x < 0
+	.sbrc_callj rA7, 7			; is x < 0 or -NaN
 .L_nan:
 	XJMP	_U(__fp64_nan)		; yes --> return NaN
 
 	ldi XL,  hi8(0x3ff0)
-	cpi rA6, lo8(0x3ff0)		; is x < 2^0 ?
+	cpi rA6, lo8(0x3ff0)		; is x < 1 ?
 	cpc rA7, XL
 	brlo .L_nan					; yes --> return NaN
 
-	; x is now >=1
-	ldi XL, 0x80				; set sign bit
-	rjmp .L_common
+	;; x ≥ 1
+	ldi XL, 0x80				; set sign bit for the acos = ln(...) path
+	brne .Ln_common
+	cpi rA5, 0xd2 + 1			; 1 ≤ x ≤ 1.05127 = 1 - M ?
+	brsh .Ln_common				; no: acosh = ln (...)
+
+	;; yes: approx acosh with rational MiniMax
+	ldi XL, 0b111				; F_FUNC = acos/h, F_HYPER = hyperbolic
+
+.L_minimax_common:
+	XCALL _U(__fp64_splitA)
+	push YL
+	mov  YL, XL					; from now on, flags live in YL
+	XCALL _U(__fp64_arsinh_asin); do the math
+	bst YL, F_SIGNX				; sign = x.sign
+	pop YL
+	XJMP _U(__fp64_rpretA)		; round, pack and return
 
 
 /* float64_t fp64_asinh (float64_t x);
@@ -64,16 +83,29 @@ ENTRY_DOUBLE acosh acoshl
 	  1	 |	NaN	 |	NaN
 	  2a |	+Inf | +Inf
 	  2b |	-Inf | -Inf
-
  */
 
 ENTRY fp64_asinh
 ENTRY_DOUBLE asinh asinhl
+
+	bst rA7, 7					; T = sign
+	;; Preload XL for the minimax path.
+	ldi  XL, 0b100				; F_FUNC = asin/h, F_HYPER = hyperbolic
+	bld  XL, F_SIGNX
+	mov ZH, rA7
+	cbr ZH, 0x80				; ZH = hi8(|x|)
+	cpi  rA6, lo8(0x3fc9)		; |x| < sqrt(-M/2) ≈ 0.16 ?
+	sbci ZH,  hi8(0x3fc9)
+	brlo .L_minimax_common		; yes: asinh from MiniMax
+
+	;; no: asinh = ln (...)
 	clr XL						; clear sign bit
 
-.L_common:
-	;; Cases NaN and +/-Inf are handled properly by the calculations.
-	;; Calculate asinh or acosh, depending on XL.
+.Ln_common:
+	;; Cases NaN and ±Inf are handled properly by the calculations.
+	;; Calculate asinh or acosh, depending on XL:
+	;; asinh = ln(x + sqrt(x*x + 1))  # XL = 0x00
+	;; acosh = ln(x + sqrt(x*x - 1))  # XL = 0x80
 
 	XCALL _U(__fp64_pushB)		; preserve registers
 	;; One problem with asinh is that for large (by absolute value)
