@@ -54,7 +54,7 @@ ENTRY_DOUBLE acosh acoshl
 	brlo .L_nan					; yes --> return NaN
 
 	;; x ≥ 1
-	ldi XL, 0x80				; set sign bit for the acos = ln(...) path
+	ldi XL, 0x80				; set sign bit for the acosh = ln(...) path
 	brne .Ln_common
 	cpi rA5, 0xd2 + 1			; 1 ≤ x ≤ 1.05127 = 1 - M ?
 	brsh .Ln_common				; no: acosh = ln (...)

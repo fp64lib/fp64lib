@@ -28,7 +28,7 @@
 
 /* IEEE float format single
    Bit 31: sign 0 = + / 1 = -
-   Bits 30-23: exponent -126 <= e <= 127, base 127
+   Bits 30-23: exponent -126 <= E <= 127, bias 127
    Bits 23-0: mantissa
    31   27    23   19    15   11    7    3
    7  4 3  0  7  4 3  0  7  4 3  0  7  4 3  0
@@ -36,7 +36,7 @@
 
    IEEE float format double
    Bit 63: sign S 0 = + / 1 = -
-   Bits 62-51: exponent E -1022 <= e <= 1023, base 1023
+   Bits 62-51: exponent E: -1022 <= E <= 1023, bias 1023
    Bits 51-0: mantissa M without leading 1 bit at 52
    63   59    55   51    47   43   ... 7    3
    7  4 3  0  7  4 3  0  7  4 3  0 ... 7  4 3  0
@@ -44,10 +44,10 @@
 
    Interpretations:
    E = 0		M = 0	--> +/- 0 (zero)
-   E = 0		M > 0	--> +/- 0,M*2^(-1022)	denormalized numbers
-   0<E< 2046	M >= 0	--> +/- 1,M*2^(E-1023)	normal numbers
-   E = 2047		M = 0	--> +/- Inf				infinity
-   E = 2047		M > 0	--> NaN					not a number
+   E = 0		M > 0	--> +/- 0.M * 2^(-1022)		denormalized numbers
+   0 < E < 2047	M >= 0	--> +/- 1.M * 2^(E-1023)	normal numbers
+   E = 2047		M = 0	--> +/- Inf					infinity
+   E = 2047		M > 0	--> NaN						not a number
 
    fp64lib functions do not raise exceptions and do not change the
    errno variable. Therefore the majority of them are declared

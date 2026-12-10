@@ -55,7 +55,7 @@
    Input:
      rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - A in IEEE 754 - 64-bit format
    Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - lround(x)
+     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - lrint(x)
    Examples:
      fp64_lrint(1.25) --> 1L
      fp64_lrint(1.5)  --> 2L
