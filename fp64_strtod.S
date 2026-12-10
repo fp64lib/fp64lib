@@ -458,7 +458,7 @@ ENTRY   fp64_strtod
 	adc rA7, r1
 	brcc .L_noround				; check if we got a 64-bit overflow
 
-	; 64bit overflow due to rounding --> rA7..rA1 are all 0
+	; 64-bit overflow due to rounding --> rA7..rA1 are all 0
 	ldi rA7, 0x80
 	adiw rExp2L, 1		; goto next higher number
 

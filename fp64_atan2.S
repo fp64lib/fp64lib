@@ -1,5 +1,5 @@
 /* Copyright (c) 2019-2026  Uwe Bissinger
-   Based on 32bit floating point arithmetic routines which are:
+   Based on 32-bit floating point arithmetic routines which are:
    Copyright (c) 2002, Reiner Patommel
    Copyright (c) 2006  Dmitry Xmelkov
    All rights reserved.
@@ -37,7 +37,7 @@
 	 which is between -PI and PI (inclusive).
 
    Note:
-	 Unlike the 32bit floating library, this implementation respects all four
+	 Unlike the 32-bit floating library, this implementation respects all four
 	 cases of 0/0, like x86 (GCC/Glibc): +0/+0, +0/-0, -0/+0 and -0/-0.
 
 	Overview:
