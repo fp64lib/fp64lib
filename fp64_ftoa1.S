@@ -169,9 +169,7 @@ ENTRY __fp64_ftoa_pse
 
 	push rExp10H
 	push rExp10L
-	neg rExp10H				;	exp10 = -exp10;
-	neg rExp10L
-	sbci rExp10H, 0
+	NEG2 rExp10L				;	exp10 = -exp10;
 	XCALL _U(__fp64_10pown)	; create 10^(-exp10), overrides rBx and rCx!
 	pop rExp10L
 	pop rExp10H
