@@ -38,24 +38,23 @@
 	 Attention: Routine uses all(!) registers, so caller is responsible
 	 for saving content of registers
 
- Input:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0,rAE1.rAE0	- an 'x' arg as float64_t_intern
-												  rA7 must contain sign of A
-     XH.XL										- table address (in low 64K flash memory)
-   Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0, rAE1.rAE0	- result, rA7 will contain sign of result
-
-   Notes:
-     * As __fp64_powsodd() is one of base function, square() is't used.
+	Input:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- x in expanded form
+		T										- x.sign (__fp64_powsodd)
+		rA7.7									- x.sign (__fp64_powsodd.signA7)
+		[RAMPZ.]XH.XL							- table address in flash
+	Output:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- result in expanded form
+		T 										- result sign
+		rA7.7									- result sign
  */
 
-FUNCTION __fp64_powsodd
 ENTRY __fp64_powsodd
-
 	bld rA7, 7					; save T flag as sign
+
+ENTRY __fp64_powsodd.signA7
 	XCALL _U(__fp64_movBA)		; save x
-	X_movw  YL, rAE0			; save exponent temporarily in YH.YL as XH.XL is still occupied
-								; with pointer to polynom table
+	X_movw  YL, rAE0			; save expo in Y as X holds the table address
 
 	XCALL _U(__fp64_pushB)		; save x for later use
 	push	YL					; including the exponent
@@ -77,9 +76,9 @@ ENTRY __fp64_powsodd
 	pop rBE0
 	XCALL _U(__fp64_popB)		; retrieve x into B
 
-	mov r0, rB7					; set sign of A*B = sign(A)^sign(B)
-	eor r0, rA7
-	bst r0,7
+	sbrc rB7, 7
+	subi rA7, 0x80				; rA7.7 = x.sign * powser.sign
+	bst rA7, 7					; T also holds sign for convenience
 
 	; rcall __fp64_saveABC
 	XJMP	_U(__fp64_muldf3_pse)	; multiply polynom by x --> polynom is calculated with odd powers of x

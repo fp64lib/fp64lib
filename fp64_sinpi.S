@@ -92,7 +92,6 @@ ENTRY __fp64_sinpi_pse
 	ldi	rA7, 0x80				;      rA7.7 = sign(AX) := 1 for subtraction
 	XCALL _U(__fp64_add_pse)	;      AX -> 0.5 - AX
 20:
-	clt							; non-negative since  S : [0, 1/2] -> [0, 1]
 	LPMX_INIT XL, .L_sinpiq		; S(x) = sin(pi * sqrt(x)) / sqrt(x)
 	XCALL _U(__fp64_powsodd)	; packed result (overflow C = 1) doesn't occur
 	pop XL					  	; restore quadrant

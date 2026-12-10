@@ -142,10 +142,9 @@ ENTRY_DOUBLE cos cosl
 	pop r0						; flags
 	sbrc r0, 1					; flip sign?
 	subi rA7, 0x80				; yes
-	bst rA7, 7					; T = sign
 
 	LPMX_INIT XL, .L_sin		; S(x) = sin(sqrt(x)) / sqrt(x)
-	XCALL _U(__fp64_powsodd)	; packed result (overflow C = 1) doesn't occur
+	XCALL _U(__fp64_powsodd.signA7)	; packed result (C = 1) doesn't occur
 
 	pop YH
 	pop YL
