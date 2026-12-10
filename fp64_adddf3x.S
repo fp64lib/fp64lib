@@ -243,5 +243,6 @@ ENTRY __fp64_add_pse
 	;; cases 9, 10: |A| = |B|
 	brtc .L_add					; sign(A) = sign(B): start immediately with add
 	clr rA6						; A + -A --> return 0 in internal form rA6.7 = 0
+	clr r0						; force result to +0 to comply with standard
 	rjmp .L_ret
 ENDFUNC
