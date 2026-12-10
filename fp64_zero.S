@@ -40,18 +40,20 @@
 
 FUNCTION __fp64_zero
 ENTRY __fp64_one
-	XCALL _U(__fp64_szero)
 	ldi rA7, 0x3f
 	ldi rA6, 0xf0
-	ret
+	rjmp 1f
+
 ENTRY	__fp64_zero
 	clt
 ENTRY   __fp64_szero
-	mov rA7, r1
-	mov rA6, r1
-	X_movw rA4, rA6
-	X_movw rA2, rA6
-	X_movw rA0, rA6
-	bld	 rA7, 7
+	ldi rA7, 0
+	ldi rA6, 0
+ENTRY   __fp64_szero.Tinf		; sign = T, CLR rA5..rA0
+	bld	rA7, 7
+1:	ldi rA5, 0
+	ldi rA4, 0
+	X_movw rA2, rA4
+	X_movw rA0, rA4
 	ret
 ENDFUNC
