@@ -67,10 +67,7 @@ ENTRY __fp64sssd
 ENTRY __fp64sssd_pse
 	bst	rA7, 7			; save sign
 	brtc .L_common		; if x > 0, start conversion
-	; negate A
-	com	rA7
-	neg	rA6
-	sbci rA7, -1
+	NEG2 rA6			; negate A
 
 .L_common:
 	clr rAE0			; exponent = 0

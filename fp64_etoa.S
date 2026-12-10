@@ -130,9 +130,7 @@ ENTRY	fp64_etoa
 	bst rAE1,7					; save sign of exponent into t flag
 	brtc 0f
 
-	neg rAE1					; calc abs(rAE1.0)
-	neg rAE0
-	sbc rAE1, r1
+	NEG2 rAE0					; calc abs(rAE1.0)
 
 0:
 	; highly optimized division

@@ -203,9 +203,7 @@ ENTRY   fp64_to_string
 	push rExp10L
 	tst rExp10H
 	brpl 3f
-	neg rExp10H					; exp10 = -exp10;
-	neg rExp10L
-	sbci rExp10H, 0
+	NEG2 rExp10L				; exp10 = -exp10;
 3:	clr r0				; expDigits = |exp10| < 10 ? 1 : |exp10| < 100 ? 2 : 3
 	tst rExp10H
 	brne 4f						; abs(exp10) > 255 --> 3 digits

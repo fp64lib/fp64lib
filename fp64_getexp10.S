@@ -64,9 +64,7 @@ ENTRY __fp64_getExp10int
 	; call __fp64_saveA
 	bst rExp2H, 7			; save sign of exponent
 	brtc 0f
-	neg rExp2H				;	exp2 = -exp2;
-	neg rExp2L
-	sbci rExp2H, 0
+	NEG2 rExp2L				;	exp2 = -exp2;
 0:
 	; rough approximation of exp10 = log10(rA)
 	; exp10 = exp2 * log2(10) = exp2 * 301 / 1000
@@ -164,9 +162,7 @@ ENTRY __fp64_getExp10int
 	; previous calculations were all done using abs(exp2)
 	; now create -exp10
 	brtc 5f					; if exp2 < 0, exp10 has already the correct (positive) sign
-	neg rExp10H				;	exp10 = -exp10;
-	neg rExp10L
-	sbci rExp10H, 0
+	NEG2 rExp10L			;	exp10 = -exp10;
 5:
 	; now exp10H.exp10L contains result, return to caller
 	LPMX_FINI r1

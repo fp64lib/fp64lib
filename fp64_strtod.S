@@ -407,9 +407,7 @@ ENTRY   fp64_strtod
 
 37:	; stop parsing, sign adjust exponent
 	brtc 38f			; if( expSign )
-	neg rExp2H			;	exp = -exp;
-	neg rExp2L
-	sbci rExp2H, 0
+	NEG2 rExp2L			;	exp = -exp;
 
 38:	;add rExp10L, rExp2L	; add parsed exponent to current base
 	;adc rExp10H, rExp10H
