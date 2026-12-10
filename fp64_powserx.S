@@ -43,13 +43,15 @@
 	 Attention: Routine uses all(!) registers, so caller is responsible
 	 for saving content of registers
 
-   Input:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- x in expanded form with
-												  A7.7 = x.sign
-     [RAMPZ.]XH.XL								- table address
-
-   Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0, rAE1.rAE0	- result in expanded form
+	Input:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- x in expanded form
+		T										- x.sign (__fp64_powser)
+		rA7.7									- x.sign (__fp64_powser.signA7)
+		[RAMPZ.]XH.XL							- table address in flash
+	Output:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- result in expanded form
+		T 										- result sign
+		rA7.7									- result sign
  */
 
 #define	rcntr	r0

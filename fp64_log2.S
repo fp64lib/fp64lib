@@ -119,7 +119,7 @@ ENTRY_DOUBLE log2 log2l
 	pop rBE1
 
 	XCALL _U(__fp64_divdf3_pse)	; y = (x - 1) / (x + 1)
-	bld rA7, 7					; sign(y) = sign(x - 1)
+	;; sign(y) = sign(x - 1) = T already
 
 	rcall __fp64_2ln2artanh
 
@@ -127,7 +127,6 @@ ENTRY_DOUBLE log2 log2l
 	pop rBE0					; restore exponent
 	pop rBE1
 
-	bld rA7, 7
 	XCALL _U(__fp64_pushA)		; save result of ld(y)
 	push rAE1
 	push rAE0
