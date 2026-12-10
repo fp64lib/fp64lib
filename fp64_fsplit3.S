@@ -193,21 +193,12 @@ ENTRY   __fp64_splitA
 	ori  rA6, 0x10				; expanded mantissa has an explicit leading 1.
 	subi rAE0, lo8(1023 - 3)	; un-bias exponent with extra +3 to account for
 	sbci rAE1, hi8(1023 - 3)	; starting position of encoded mantissa
-	;; Normalize mantissa
-5:	sbiw rAE0, 1
-	XCALL _U(__fp64_lslA)		; shift A6.A5....A0 left one bit
-51:	brpl 5b						; loop until MSBit != 0
-	clz							; Z = 0 for non-zero return value
-.L_clc_ret:
-	clc
-	ret							; C = 0, Z = 0
+	XJMP _U(__fp64_norm2_non0)	; normalize, set C = 0 and Z according to mant
 
 6:	;; A is zero or subnormal, biased exponent is 0.
 	subi rAE0, lo8(1023 - 4)	; un-bias exponent with extra +4 to account for
 	sbci rAE1, hi8(1023 - 4)	; starting position of encoded mantissa
-
-	XCALL _U(__fp64_norm2)		; normalize mantissa, adjust expo accordingly
-	rjmp .L_clc_ret				; norm2 sets Z
+	XJMP _U(__fp64_norm2)		; normalize, set C = 0 and Z according to mant
 
 7:	;; Biased exponent is 0x7ff, so A is NaN or ±Inf.
 	;; NaN: Set C = 1, Z = 0, rAE1 = X_NAN = 0x80, mant = 0b1..

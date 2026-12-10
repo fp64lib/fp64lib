@@ -32,6 +32,9 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
+;;; Normalize mantissa rA6...rA0 and adjust exponent rAE accordingly.
+;;; Set Z = 1, C = 0 if mantissa is zero, expo unchanged
+;;; Set Z = 0, C = 0 if mantissa is nonzero.
 ENTRY __fp64_norm2
 	XCALL _U(__fp64_cpc0A5)	; don't hang if mant = 0, return SEZ in that case.
 	cpc r1, rA6
@@ -53,5 +56,6 @@ ENTRY __fp64_norm2_non0		; A[7] is known to be non-zero
 1:	sbiw rAE0, 1			; exponent--
 	XCALL _U(__fp64_lslA)	; mantissa <<= 1
 2:	brpl	1b				; no: loop until mantissa starts with a leading 1
-9:	ret						; Z = mant == 0
+9:	clc						; Z = mant == 0, C = 0
+	ret
 ENDFUNC

@@ -310,11 +310,7 @@ ENTRY	__fp64_fmod_pse			; post split entry
 	rjmp 66b
 
 7:	X_movw rAE0, rBE0
-	tst rA6						; is topmost bit of result set?
-8:	brmi .L_clc_ret				; yes: we can return
-	sbiw rAE0, 1				; no: continue normalization
-	XCALL _U(__fp64_lslA)		; A <<= 1, set N for following BRMI
-	rjmp 8b						; loop until MSBit of result is set
+	XJMP _U(__fp64_norm2_non0)	; normalize and return with C = 0
 
 .L_add1:						; C += 1
 	add rC0, r0					; counter++
