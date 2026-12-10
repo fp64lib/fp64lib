@@ -64,7 +64,6 @@ ENTRY __fp64_powsodd.signA7
 	push	XL
 
 	X_movw  rBE0, YL
-	;rcall __fp64_saveAB
 	clt							; clear sign as x^2 is always positive
 	XCALL	_U(__fp64_muldf3_pse)	; calculate x^2
 
@@ -79,9 +78,7 @@ ENTRY __fp64_powsodd.signA7
 	sbrc rB7, 7
 	subi rA7, 0x80				; rA7.7 = x.sign * powser.sign
 	bst rA7, 7					; T also holds sign for convenience
-
-	; rcall __fp64_saveABC
-	XJMP	_U(__fp64_muldf3_pse)	; multiply polynom by x --> polynom is calculated with odd powers of x
+	XJMP _U(__fp64_muldf3_pse)	; multiply polynom by x --> polynom is calculated with odd powers of x
 
 #ifdef CHECK_POWSER
 .L_nf:

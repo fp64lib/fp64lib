@@ -1,5 +1,5 @@
 /* Copyright (c) 2018-2020  Uwe Bissinger
-   Based on 32bit floating point arithmetic routines which are:
+   Based on 32-bit floating point arithmetic routines which are:
    Copyright (c) 2002  Michael Stumpf  <mistumpf@de.pepperl-fuchs.com>
    Copyright (c) 2006  Dmitry Xmelkov
    Copyright (c) 2008  Ruud v Gessel
@@ -103,7 +103,6 @@ ENTRY __fp64_sqrt_pse
 	subi rA6, 0x40	; Initial remainder for odd exponent
 	asr	rAE1
 	ror	rAE0		; Divide exponent by 2, C==>exponent was odd
-	; call __fp64_saveA
 	brcs	3f		; Jump for odd exponent in argument
 
 	subi rA6, 0x40	; Initial remainder for even exponent, C=0

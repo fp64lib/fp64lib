@@ -112,17 +112,13 @@ ENTRY_DOUBLE round roundl
 								; get a carry at this operation
 
 1:	pop rAE1					; restore number of shifts
-	; rcall __fp64_saveAB
 
 2:	XCALL _U(__fp64_lslA)		; now shift the number back into position
 	dec rAE1
 	brne 2b
-
-	;rcall __fp64_saveAB
-
 	brcc .L_ret
-	adc rAE0, r1				; C = 1 if there was an overflow --> increase exponent
-								; this will not lead to exponent overflow, as x < 2^52
+	adc rAE0, r1				; C = 1 --> increase exponent due to overflow
+								; exponent doesn't overflow, as x < 2^52
 	ldi rA6, 0x80				; create a new leading bit (due to overflow all other bits are 0)
 
 .L_ret:

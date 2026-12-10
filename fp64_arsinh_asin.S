@@ -58,8 +58,7 @@
 		acosh(x) = sqrt(2x - 2)·K(x - 1) , x ≥ 1						(3k)
 
 	The issue is that this needs a new, costly rational approximation K.
-	Now by virtue of sin(iz) = i·sinh(z), H and K are actually the same
-	function over a different domain, and hence we arrive at
+	Now by virtue of sin(iz) = i·sinh(z) we have K(z) = H(-z) and hence
 
 		asinh(x) =            x·H(-2x²)									(2h)
 		acosh(x) = sqrt(2x - 2)·H(1 - x) , x ≥ 1						(3h)

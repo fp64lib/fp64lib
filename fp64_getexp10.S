@@ -61,7 +61,7 @@ ENTRY __fp64_getExp10int
 #if (rExp2L != rAE0) || (rExp2H != rAE1)
 #error Code only works when rExp2 == rAE == Z
 #endif
-	; call __fp64_saveA
+
 	bst rExp2H, 7			; save sign of exponent
 	brtc 0f
 	NEG2 rExp2L				;	exp2 = -exp2;
@@ -84,7 +84,6 @@ ENTRY __fp64_getExp10int
 	add rB1, rExp2L
 	adc rB2, rExp2H			; rB2.rB1.rB0 += 256*exp2
 	clr r1
-	; call __fp64_saveAB
 							; --> rB2.rB1.rB0 = 301  * exp2
 	; now divide by 1000
 	; first round to next

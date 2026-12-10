@@ -1,5 +1,5 @@
 /* Copyright (c) 2019-2020  Uwe Bissinger
-   Based on 32bit floating point arithmetic routines which is:
+   Based on 32-bit floating point arithmetic routines which is:
    Copyright (c) 2007  Dmitry Xmelkov
 
 	All rights reserved.

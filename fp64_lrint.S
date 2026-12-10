@@ -1,5 +1,5 @@
 /* Copyright (c) 2019-2020  Uwe Bissinger
-   Based on 32bit floating point arithmetic routines which is:
+   Based on 32-bit floating point arithmetic routines which is:
    Copyright (c) 2007  Dmitry Xmelkov
 
 	All rights reserved.
@@ -55,7 +55,7 @@
    Input:
      rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - A in IEEE 754 - 64-bit format
    Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - lround(x)
+     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - lrint(x)
    Examples:
      fp64_lrint(1.25) --> 1L
      fp64_lrint(1.5)  --> 2L
@@ -157,8 +157,7 @@ ENTRY_DOUBLE lrint lrintl
 	mov rA5, rA4
 	mov rA4, rA3
 
-  ; restore the sign and return
-	; rcall __fp64_saveAB
+	; restore the sign and return
 	brtc	.L_ret
 	XJMP _U(__negsi2)			; libgcc: R22[4] = -R22[4]
 .L_ret:

@@ -52,7 +52,6 @@ GCC_ENTRY __nextDown
 	XJMP _U(__fp64_nan)			; case 1: return NaN for NaN
 
 .L_Inf:
-	; rcall __fp64_saveAB
 	brts .L_negative			; case 2a: return biggest negative number for -Inf
 	XJMP _U(__fp64_inf)			; case 2b: return +Inf for +Inf
 

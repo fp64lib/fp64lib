@@ -1,5 +1,5 @@
 /* Copyright (c) 2018-2026  Uwe Bissinger
-   Based on 32bit floating point arithmetic routines which are:
+   Based on 32-bit floating point arithmetic routines which are:
    Copyright (c) 2002  Michael Stumpf  <mistumpf@de.pepperl-fuchs.com>
    Copyright (c) 2006  Dmitry Xmelkov
    All rights reserved.
@@ -54,7 +54,7 @@ GCC_ENTRY __floatunsidf
    float64_t fp64_long_to_float64 ( long x );
    float64_t fp64_int32_to_float64 ( int32_t x );
    Convert a signed 32-bit integer (long) to float64_t.
-   No overflow will occur, as 32bit long will
+   No overflow will occur, as 32-bit long will
    always fit into the 53-bit significand
 
    Input:
