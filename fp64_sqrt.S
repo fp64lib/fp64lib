@@ -103,7 +103,6 @@ ENTRY __fp64_sqrt_pse
 	subi rA6, 0x40	; Initial remainder for odd exponent
 	asr	rAE1
 	ror	rAE0		; Divide exponent by 2, C==>exponent was odd
-	; call __fp64_saveA
 	brcs	3f		; Jump for odd exponent in argument
 
 	subi rA6, 0x40	; Initial remainder for even exponent, C=0

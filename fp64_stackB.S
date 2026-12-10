@@ -80,7 +80,6 @@ ENTRY __fp64_pushB_int
  */
 
 ENTRY   __fp64_popB
-	;call __fp64_saveAB
 	sts __fp64_saver01, r0	; save r0 & r1
 	sts __fp64_saver01+1, r1
 

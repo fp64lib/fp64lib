@@ -181,8 +181,6 @@ ENTRY __fp64_check_powsern
 	XCALL _U(__fp64_powser)
 	LPMX_FINI r1
 
-	; rcall __fp64_saveABC
-
 	pop YH
 	pop YL
 	XCALL _U(__fp64_popBC)	; restore register set

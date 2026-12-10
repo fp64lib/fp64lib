@@ -157,8 +157,7 @@ ENTRY_DOUBLE lrint lrintl
 	mov rA5, rA4
 	mov rA4, rA3
 
-  ; restore the sign and return
-	; rcall __fp64_saveAB
+	; restore the sign and return
 	brtc	.L_ret
 	XJMP _U(__negsi2)			; libgcc: R22[4] = -R22[4]
 .L_ret:

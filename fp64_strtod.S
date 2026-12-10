@@ -319,8 +319,6 @@ ENTRY   fp64_strtod
 
 26:
 	XCALL _U(__fp64_movAC)		; 	move result back to A for next iteration
-	; rcall __fp64_saveA
-
 	rjmp .L_nextDigit
 
 	; check for exponent

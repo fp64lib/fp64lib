@@ -102,7 +102,6 @@ ENTRY	fp64_etoa
 	push XH
 
 	X_movw XL, rResL			; is *res == "0", i.e. is x == 0.0?
-	; call __fp64_saveAB
 	ld rChar, X
 	cpi rChar, '0'
 	breq .L_zero				; no treatment needed for 0
@@ -144,7 +143,6 @@ ENTRY	fp64_etoa
 	; due to >>9, the lowbyte of rAE0*171 is irrelevant
 	;	  = lowbyte(rAE1 * 171) >> 1 + highbyte(rAE0*171) >> 1
 	;	  = (lowbyte(rAE1*171)+highbyte(rAE0*171)) >> 1
-	; call __fp64_saveAB
 
 	ldi rF171, 171
 	mul rAE1, rF171				; rAE1 * 171

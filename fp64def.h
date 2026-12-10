@@ -45,9 +45,6 @@ Registers
 
 */
 
-// #define CHECK_POWSER
-// #define CHECK_BIGMEM
-
 #define MAX_SIGNIFICAND		17
 #define	MAX_EXPONENT		3
 
