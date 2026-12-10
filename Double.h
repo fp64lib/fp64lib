@@ -266,6 +266,7 @@ class Double {
 		FP64LIB_IMPL (exp)
 		FP64LIB_IMPL (exp2)
 		FP64LIB_IMPL (exp10)
+		FP64LIB_IMPL (expm1)
 		FP64LIB_IMPL (floor)
 		FP64LIB_IMPL (log)
 		FP64LIB_IMPL (log2)
