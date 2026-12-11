@@ -37,7 +37,10 @@
 
 ENTRY fp64_sin
 ENTRY_DOUBLE sin sinl
-	ldi XL, 0
+	XCALL _U(__fp64_isAzero)
+	brne 1f
+	ret							; next RET is too far away
+1:	ldi XL, 0					; do sin
 	rjmp .L_sincos
 
 /*	float64_t fp64_sin( float64_t phi )
@@ -46,7 +49,7 @@ ENTRY_DOUBLE sin sinl
 
 ENTRY fp64_cos
 ENTRY_DOUBLE cos cosl
-	ldi XL, 1
+	ldi XL, 1					; do cos
 .L_sincos:
 	XCALL _U(__fp64_splitA)
 	brcc 1f
