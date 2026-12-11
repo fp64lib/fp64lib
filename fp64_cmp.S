@@ -48,61 +48,61 @@
 	 else // isnan(A) || isnan(B)
 		C = 1
  */
-FUNCTION __fp64_cmp
+
 ENTRY	__fp64_cmp
-	lsl rA7
-	sbc r0, r0					; r0 = (A < 0) ? -1 : 0
-	lsl rB7
-	sbc rBE0, rBE0				; rBE0 = (B < 0) ? -1 : 0
-	; isnan(A) ? i.e. exponent(A) = 0x7ff
-	cpi rA7, (0x7f << 1)		; check first 7 bit of exponent
-	brne 1f						; not 0x7f --> normal number
-	cpi rA6, 0xf0				; we have to check lower 4 bits of exponent
-	brlo 1f						; exponent = 0x7fx --> normal number, do normal compare
-	brne 9f						; exponent = 0x7ff and mantissa > 0 --> NaN
-	XCALL _U(__fp64_cpc0A5)		; check rest of mantissa
-	brlo	9f					; 0 < mantissa --> NaN
+	rcall __fp64_isInfNan
+	brcs .L_ret					; A is NaN --> return C = 1
+	XCALL _U(__fp64_pushB)
+	sbrc rA7, 7					; map A to int64
+	rcall .L_map
 
-1:	; A is normal number or INF, isnan(B) ?
-	cpi rB7, (0x7f << 1)		; check first 7 bit of exponent
-	brne 2f						; not 0x7f --> normal number
-	cpi rB6, 0xf0				; we have to check lower 4 bits of exponent
-	brlo 2f						; exponent = 0x7fx --> normal number, do normal compare
-	brne 9f						; exponent = 0x7ff and mantissa > 0 --> NaN
-	XCALL _U(__fp64_cpc0B5)		; check rest of mantissa
-	brlo	9f					; 0 < mantissa --> NaN
+	XCALL _U(__fp64_swapAB)
 
-2:	; both A & B are normal numbers or INF
-	XCALL _U(__fp64_subAB)		; compare A & B
-	sbc rA7, rB7				; C is set, if A < B
-	brne	3f
+	rcall __fp64_isInfNan
+	brcs .L_popBret				; B is NaN --> return C = 1
+	sbrc rA7, 7					; map B to int64
+	rcall .L_map
 
-	; absolute values are equal, check signs
-	eor r0, rBE0
-	breq	8f					; signs equal --> rA6 = 0, C = 0
+	XCALL _U(__fp64_subAB)		; SREG = B <=> A
+	sbc rA7, rB7
+	breq .L_popBret				; B == A --> return 0, C = 0
+	ldi r24, 1
+	brlt .L_clc_popBret			; B < A --> return +1, C = 0
+	ldi r24, -1					; B > A --> return -1, C = 0
+.L_clc_popBret:
+	clc
+.L_popBret:
+	XJMP _U(__fp64_popBret)
 
-	; force -0.0 == +0.0
-	or	rB0, rB1
-	or	rB0, rB2
-	or	rB0, rB3
-	or	rB0, rB4
-	or	rB0, rB5
-	or	rB0, rB6
-	or	rB0, rB7
-	brne	4f					; evaluate sign(B)
+;;; Map double to int64 such that the int64 <=> (starship operator) can be
+;;; used for double comparison.  The mapping is such that -0 maps to +0.
+.L_map:
+	subi rA7, 0x80
+	XJMP _U(__negdi2)
+
+/* __fp64_isInfNan: Helper for fp64_isnan, fp64_isinf and fp64_cmp
+	Input:	rA7..rA0	x in packed IEEE format
+	Output:	C = 1		iff x is NaN
+			Z = 1		iff x is ±Inf
+	Modifies: flags, X, r0
+ */
+ENTRY __fp64_isInfNan
+	ldi XL, lo8(0x7ff0)			; X = hi16(+Inf)
+	ldi XH, hi8(0x7ff0)
+	mov r0, rA7					; r0 = hi8(|A|)
+	and r0, XH
+	XCALL _U(__fp64_cpc0A5)		; C = +Inf < |A|
+	cpc XL, rA6
+	cpc XH, r0
+.L_ret:
 	ret
 
-   ; A < B (if C=1) or A > B (C=0), view argument signs
-3:	eor r0, rBE0				; C is not changed
-	brne	4f					; signs are different
-	sbci	rBE0, 1				; rBE[0] = (A < B && A > 0) ? 0 : 1
-
-4:	lsr rBE0					; C = above result OR sign(B)
-	; build return value, C is set, if A > B
-	ldi rA6, -1					; rA6 = -1
-	adc rA6, r1
-	adc rA6, r1					; C = 0 at any case
-8:	ret
-9:	sec
+;;; Starship with NaN --> 1
+GCC_ENTRY __cmpdf2
+	rcall __fp64_cmp
+	brcc 1f
+	ldi r24, 1					; NaN --> 1
+1:	mov r25, r24				; sign-extend to int16
+	asr r25
 	ret
 ENDFUNC
