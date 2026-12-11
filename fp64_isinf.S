@@ -37,15 +37,16 @@
      infinity, 1 if value represents positive infinity, and 0 otherwise.
  */
 
-FUNCTION fp64_isinf
 ENTRY fp64_isinf
-	XCALL	_U(__fp64_splitA)
+ENTRY_DOUBLE __isinf __isinfl
+ENTRY_DOUBLE isinf isinfl
+	XCALL	_U(__fp64_isInfNan)
 	ldi	r24, 0
-	ldi	r25, 0
-	brcc	2f			; normal value
-	brne	2f			; NaN
-	brtc	1f			; +Inf -->  0 + 1 = +1
-	sbiw	r24, 2		; -Inf --> -2 + 1 = -1
+	brne	2f			; not ±Inf
+	sbrc rA7, 7			; +Inf -->  0 + 1 = +1
+	ldi r24, -2			; -Inf --> -2 + 1 = -1
 1:	inc	r24
-2:	ret
+2:	mov r25, r24		; sign-extend to int16
+	asr r25
+	ret
 ENDFUNC

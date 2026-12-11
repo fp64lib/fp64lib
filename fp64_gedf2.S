@@ -38,23 +38,16 @@
    1 for LT/LE).  -MM 2000-11-18 */
 
 #define	ret_lo	r24	/* return value (signed byte)	*/
-.ifnc	ret_lo, rA6	; This is used in __fp64_cmp() function.
-  .err
-.endif
 
 /* Return value (ret_lo):
-     if (A > B)
+     if (A >= B)
         1
-     elif (A == B)
-        0
      else // A < B || isnan(A) || isnan(B)
-        -1
+        0
  */
 
 ENTRY __gedf2.bool
-	XCALL _U(__fp64_pushB)
 	XCALL _U(__fp64_cmp)
-	XCALL _U(__fp64_popB)
 	brcs	0f					; NaN?
 	;; return ret_lo >= 0
 	tst		ret_lo

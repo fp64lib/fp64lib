@@ -33,9 +33,7 @@
 	 fp64_isZero(x) is true if and only if x is ±0.
  */
 
-FUNCTION fp64_isZero
 ENTRY fp64_isZero
-; GCC_ENTRY __isZero
 	andi rA7, 0x7f				; ignore sign bit
 	XCALL	_U(__fp64_cpc0A5)	; check rA0-rA5 against 0
 	cpc r1, rA6
