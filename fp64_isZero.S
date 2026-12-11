@@ -35,13 +35,25 @@
 
 FUNCTION fp64_isZero
 ENTRY fp64_isZero
-; GCC_ENTRY __isZero
-	andi rA7, 0x7f				; ignore sign bit
-	XCALL	_U(__fp64_cpc0A5)	; check rA0-rA5 against 0
-	cpc r1, rA6
-	cpc r1, rA7					; C is set if x!=0
+	rcall __fp64_isAzero
 	ldi r24, 1
 	ldi r25, 0
 	sbc r24, r1					; r24 is 1-C, i.e. 0 if x!=0 or 1 if x==0
+	ret
+
+/* <SREG_flags> __fp64_isAzero (double A);
+	Check whether A == ±0
+	Return:
+		C = 0, Z = 1	if A == ±0
+		C = 1, Z = 0	if A != ±0
+	Clobbers:
+		r0
+ */
+ENTRY __fp64_isAzero
+	mov r0, rA7
+	lsl r0
+	XCALL	_U(__fp64_cpc0A5)	; 0 <=> |A|
+	cpc r1, rA6
+	cpc r1, r0
 	ret
 ENDFUNC
