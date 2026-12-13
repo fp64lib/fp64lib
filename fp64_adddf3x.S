@@ -44,22 +44,24 @@
 
 FUNCTION __fp64addsf3x
 
-	; do special case handling
-	; A or B is NaN and/or Inf
-	; case|	A	  |	B	 |	A+B  |  A-B | A+(-B)
-	;-----+-------+------+-------+------+--------
-	; 1	  |	NaN	  |	any	 |	NaN	 |  NaN |  NaN ok
-	; 2	  |	any	  |	NaN	 |	NaN  |  NaN |  NaN ok
-	; 3a  | +Inf  | -Inf |  NaN  | +Inf | +Inf 3b ok
-	; 3b  | +Inf  | +Inf |  +Inf |  NaN | NaN 3a ok
-	; 3c  | -Inf  | -Inf |  -Inf |  NaN | NaN 3d ok
-	; 3d  | -Inf  | +Inf |  NaN  |  -Inf| -Inf 3c ok
-	; 4	  |	Inf	  |	any	 |	Inf	 | Inf  | Inf ok
-	; 5	  |	any	  |	Inf	 |	Inf  | -Inf | -Inf ok
-	; 6a  |	+/-0  |	+/-0 |	+0   | +0   | +0 ok
-	; 6b  |	0	  |	any  |	any  | -any | -any ok
-	; 7	  |	any  |	0	 |	any  | any  | any ok
+/*	Special cases:  A or B is NaN and/or ±Inf and/or ±0
+	In any case, A - B is implemented as A + (-B).
 
+	case |   A    |    B   |  A + B
+	-----+--------+--------+---------
+	 1   |   NaN  |   any  |   NaN
+	 2   |   any  |   NaN  |   NaN
+	 3a  |  +Inf  |  -Inf  |   NaN
+	 3b  |  +Inf  |  +Inf  |  +Inf
+	 3c  |  -Inf  |  -Inf  |  -Inf
+	 3d  |  -Inf  |  +Inf  |   NaN
+	 4   |  ±Inf  |   any  |  ±Inf
+	 5   |   any  |  ±Inf  |  ±Inf
+	 6a  |   ±0   |   ±0   |   max A B
+	 6b  |   ±0   |  any   |   any
+	 7   |   any  |   ±0   |   any
+	 8   |   any  |   -A   |  +0
+*/
 .L_nf:							; A or B is non-finite
 	brne	.L_nanp				; NaN has priority, so return NaN (cases 1&2)
 	; from now on, neither A nor B are NaN
@@ -70,8 +72,8 @@ FUNCTION __fp64addsf3x
 	cpi rBE1, X_INF				; A is ±Inf, so check whether B is also ±Inf
 	brne	.L_infp				; B is finite --> return A Inf (case 4)
 	;; split3 did T = sign(A^B)
-	brtc .L_infp				; same sign: +Inf ± ±Inf, -Inf ∓ ±Inf
-	;; -Inf ± ±Inf, +Inf ∓ ±Inf
+	brtc .L_infp				; same sign: ±Inf + ±Inf
+	;; ±Inf + ∓Inf
 	; case 3a/3d: Inf + Inf with different sign, return NaN
 .L_nanp:
 	XJMP	_U(__fp64_nanp)
@@ -112,35 +114,30 @@ ENTRY __fp64_adddf3x
 	eor rB7, XL					; turn subtraction into addition of negated
 	XCALL _U(__fp64_split3)		; split A and B into exponent and mantissa
 	brcs	.L_nf				; A or B is NaN and/or InF --> special cases
-	breq	11f					; A is 0 --> result is B, case 11
-	tst rB6
-	brmi	2f					; A and B are != 0 --> check whether A > B
-								; B is 0, case 12
-	bst rA7, 7					; T = sign(A)
-	rjmp	12f
+	breq	11f					; A is 0 --> result is B, case 6b
 
-2:	rcall __fp64_add_pse
+	sbrc rB6, 7					; if B is 0, case 7 --> return A
+	rcall __fp64_add_pse		; returns sign in T and A7.7
 	rjmp 12f					; pop B; round, pack and return A
 
 11:	sbrs rB6, 7				 	; B = 0 ?
-	cbr rB7, 0x80  				; case 6a: ±0 +/- ±0 is always +0
-
-	; case 6b: A is 0 --> result is B, sign depending on B
-	bst rB7, 7					; set sign of result = sign(B)
+	and  rB7, rA7				; yes: case 6a: A = B = 0: return max(A, B)
+	;; case 6b: A is 0 --> result is B, sign depending on B
 	XCALL _U(__fp64_movABx)		; so move B into A and return it
 
 	; case 7: B = 0 --> result is A
 12:	XCALL _U(__fp64_popB)
+	bst rA7, 7					; T = sign(A)
 	XJMP _U(__fp64_pretA)
 
 /*	float64_t_intern __fp64_add_pse( float64_t_intern A, float64_t_intern B )
-	Adds two 64-bit floating point numbers, both numbers have to be finite,
-	no special case handling is done except handling subnormal numbers!
+	Adds two expanded floating point numbers, both numbers have to be finite.
+	No special case handling is done except handling zeros!
 	Input:
 		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A in expanded form
 		rB6.rB5.rB4.rB3.rB2.rB1.rB0  rBE1.rBE0		B in expanded form
-		rA7.7							sign of A
-		rB7.7							sign of B
+		rA7.7										sign of A
+		rB7.7										sign of B
 	Return:
 		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0		A + B in expanded form
 		rA7.7										sign(A + B)
