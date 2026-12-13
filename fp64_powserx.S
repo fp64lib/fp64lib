@@ -102,7 +102,7 @@ ENTRY __fp64_powser.signA7
 	;; 1st run: x*C3
 	;; 2nd run: (x*C3 + C2)*x
 	;; 3rd run: ((x*C3 + C2)*x + C1)*x
-	XCALL	_U(__fp64_muldf3_pse_pushpop5)
+	XCALL	_U(__fp64_mul_pse_pushpop5)
 	bld rA7, 7
 
 	rcall .Load10

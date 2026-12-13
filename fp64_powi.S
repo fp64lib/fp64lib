@@ -87,7 +87,7 @@ GCC_ENTRY __powidf2
 	brcc 20f					; bit == 1 ?
 
 	XCALL _U(__fp64_pushB)
-	XCALL _U(__fp64_muldf3_pse)	; yes: Res *= X^2^k
+	XCALL _U(__fp64_mul_pse)	; yes: Res *= X^2^k
 	XCALL _U(__fp64_popB)
 
 20:	sbiw YL, 0					; all bits consumed?
@@ -100,7 +100,7 @@ GCC_ENTRY __powidf2
 	push rAE1
 	XCALL _U(__fp64_movABx)		; copy X^2^k from BX to AX
 
-	XCALL _U(__fp64_muldf3_pse)	; X^2^k -> (X^2^k)^2 = X^2^(k+1)
+	XCALL _U(__fp64_mul_pse)	; X^2^k -> (X^2^k)^2 = X^2^(k+1)
 
 	set							; assume overflow / underflow
 	cpi rAE1, 6

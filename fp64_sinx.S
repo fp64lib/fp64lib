@@ -157,7 +157,7 @@ ENTRY_DOUBLE cos cosl
 
 ;;; AX := CX := CX - AX * BX
 .L_sub_C_AB:
-	XCALL _U(__fp64_muldf3_pse_pushpop5)
+	XCALL _U(__fp64_mul_pse_pushpop5)
 
 	XCALL _U(__fp64_movBC)
 	X_movw rBE0, YL
@@ -210,7 +210,7 @@ ENTRY_DOUBLE cos cosl
 	LPMX_FINI r1				; finalize LPMX
 	XCALL _U(__fp64_movABx)		; restore dividend
 	XCALL _U(__fp64_ldb_pi2)	; divisor is pi/2
-	XCALL _U(__fp64_divdf3_pse)	; overflow (C = 1) doesn't occur
+	XCALL _U(__fp64_div_pse)	; overflow (C = 1) doesn't occur
 
 	push rBE0					; convert to uint32_t
 	ldi rBE0, 32

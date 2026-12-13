@@ -95,7 +95,7 @@ ENTRY	__fp64_divdf3
 	tst rB6
 	brpl	.L_infp				; finite (!=0) / 0.0 --> Inf
 
-	XCALL _U(__fp64_divdf3_pse)
+	XCALL _U(__fp64_div_pse)
 
 	XCALL _U(__fp64_popB)
 	XJMP _U(__fp64_rpretA)		; round, pack result and return
@@ -117,7 +117,7 @@ ENTRY	__fp64_divdf3
 		rA7, rB7, rBE0, rBE1, r0
 */
 
-ENTRY	__fp64_divdf3_pse	; post split entry
+ENTRY	__fp64_div_pse	; post split entry
 	sbrs rA6, 7
 	ret							; 0 / B := 0
 
