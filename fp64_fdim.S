@@ -33,55 +33,25 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-/* float_64t fp64_fdim (float_64t A, float_64t B);
-	 The fp64_fdim() function  return max(A-B,0). If x or y or both are NaN,
-	 NaN is returned.
-
-   Notes:
-	 * In case 'A == B' subtraction is called to save flash space.
-	 Contrary it is needed to check 'Inf - Inf'.  And the fp64_sub()
-	 is fast if both arguments are equal.
+/* float64_t fp64_fdim (float64_t A, float64_t B);
+	The fp64_fdim() function returns  A - B  if A > B and +0, otherwise.
+	If either of A or B is NaN, return NaN.
  */
 
-FUNCTION fp64_fdim
 ENTRY fp64_fdim
-  ; sign(A) | sign(B)
-	mov r0, rA7
-	or	r0, rB7
-	brmi	2f
+	XCALL _U(__fp64_pushA)
+	;; fdim mandates "comparison prior to subtraction", for example
+	;; fdim (Inf, Inf) = 0 and not NaN.
+	XCALL _U(__fp64_cmp)
+	dec r24						; Z = A > B without changing C
+	XCALL _U(__fp64_popA)
+	brcs .L_nan					; NaN --> NaN
+	brne .L_zero				; if A ≤ B return +0
+	XJMP _U(fp64_sub)			; if A > B return A - B
 
-	; A >= 0 and B >= 0
-	XCALL _U(__fp64_cpcAB)		; is B > A ? (or: is A-B < 0?)
-	cpc rA7, rB7
-	brcs	3f					; yes, check for NaN
-1:	XJMP _U(fp64_sub)			; no ---> A-B > 0, return A-B
+.L_nan:
+	XJMP _U(__fp64_nan)
 
-	; A < 0 or B < 0 or both < 0
-2:	XCALL _U(__fp64_cpcBA)		; is A > B?
-	cpc rB7, rA7
-	brcc 1b						; no --> A-B > 0, return A-B
-
-	; handle here all cases of A-B < 0
-	; before 0 return, check if A or B is NaN
-3:	ldi ZL, 0xf0				; hlo8(Inf)
-	ldi ZH, 0xfe				; hhi8(Inf) after 'lsl'
-	lsl rA7						; get rid of sign of A
-	XCALL _U(__fp64_cpc0A5)
-	cpc ZL, rA6
-	cpc ZH, rA7
-	brlo	.L_nan
-
-	; check B for NaN
-	push rB7
-	lsl rB7						; get rid of sign of B
-	XCALL _U(__fp64_cpc0B5)
-	cpc ZL, rB6
-	cpc ZH, rB7
-	pop rB7
-	brlo	.L_nan
-	; neither A nor B are NaN --> return 0
-	XJMP	_U(__fp64_zero)
-
-	; A or B is NaN --> fp64_dim(A,B) is NaN
-.L_nan: XJMP	_U(__fp64_nan)
+.L_zero:
+	XJMP _U(__fp64_zero)
 ENDFUNC
