@@ -38,9 +38,6 @@
    1 for LT/LE).  -MM 2000-11-18 */
 
 #define	ret_lo	r24	/* return value (signed byte)	*/
-.ifnc	ret_lo, rA6	; This is used in __fp64_cmp() function.
-  .err
-.endif
 
 /* Return value (ret_lo):
      if (A > B)
@@ -53,9 +50,7 @@
 
 ENTRY __gedf2.tristate
 ENTRY __gtdf2.tristate
-	XCALL _U(__fp64_pushB)
 	XCALL _U(__fp64_cmp)
-	XCALL _U(__fp64_popB)
 	brcc	1f
 	ldi ret_lo, -1				; for NaN
 1:	ret

@@ -33,7 +33,6 @@
 	 fp64_isZero(x) is true if and only if x is ±0.
  */
 
-FUNCTION fp64_isZero
 ENTRY fp64_isZero
 	rcall __fp64_isAzero
 	ldi r24, 1

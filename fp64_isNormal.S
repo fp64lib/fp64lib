@@ -34,7 +34,6 @@
  */
 
 ENTRY fp64_isSubnormal
-; GCC_ENTRY __isSubnormal
 	XCALL	_U(fp64_classify)
 	cpi r24, 3
 	rjmp .L_common
@@ -45,7 +44,7 @@ ENTRY fp64_isSubnormal
  */
 
 ENTRY fp64_isNormal
-; GCC_ENTRY __isNormal
+ENTRY_DOUBLE __isnormal __isnormall
 	XCALL	_U(fp64_classify)
 	cpi r24, 4
 .L_common:

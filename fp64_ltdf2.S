@@ -33,21 +33,15 @@
 #include "fp64def.h"
 
 #define ret_lo	r24	/* return value (signed byte)	*/
-.ifnc	ret_lo, rA6	; This is used in __fp64_cmp() function.
-  .err
-.endif
 
 ENTRY __ltdf2.bool
-	XCALL _U(__fp64_pushB)
 	XCALL _U(__fp64_cmp)
-	XCALL _U(__fp64_popB)
 	brcs	0f					; NaN?
 	;; return ret_lo < 0
-	tst		ret_lo
-	brmi 1f
-0:	ldi		ret_lo, 0
+	andi	ret_lo, 0b10
+	lsr		ret_lo
 	ret
-1:	ldi		ret_lo, 1
+0:	ldi		ret_lo, 0
 	ret
 ENDFUNC
 

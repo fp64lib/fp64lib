@@ -37,12 +37,12 @@
      plus or minus infinity, and not NaN.
 */
 
-FUNCTION fp64_isfinite
 ENTRY fp64_isfinite
+ENTRY_DOUBLE __isfinite __isfinitel
+ENTRY_DOUBLE isfinite isfinitel
 	XCALL	_U(__fp64_splitA)
 	ldi	r24, 0
 	ldi	r25, 0
-	brcs 1f				; no normal value, return 0
-	inc	r24				; normal value, return 1
-1:	ret
+	sbci r24, -1		; r24 = C == 0 ? -1 : 0
+	ret
 ENDFUNC
