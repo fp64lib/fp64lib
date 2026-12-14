@@ -1,4 +1,5 @@
 /* Copyright (c) 2018-2020  Uwe Bissinger
+   Copyright (c) 2026  Georg-Johann Lay
    Based on 32-bit floating point arithmetic routines which are:
    Copyright (c) 2005  Anatoly Sokolov  <aesok@post.ru>
    Copyright (c) 2006  Dmitry Xmelkov

@@ -1,6 +1,7 @@
 /* Copyright (c) 2019-2020  Uwe Bissinger
    Copyright (c) 2007-2009  Detlef Schücker
    Copyright (c) 2007-2009  Florian Königstein
+   Copyright (c) 2026  Georg-Johann Lay
 
    All rights reserved.
 
