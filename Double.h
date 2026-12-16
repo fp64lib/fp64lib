@@ -299,6 +299,9 @@ class Double {
 		static Double hypot (const Double &x, const Double &y) {
 			return Double (fp64_hypot (x.x, y.x));
 		}
+		static Double nextafter (const Double &x, const Double &y) {
+			return Double (fp64_nextafter (x.x, y.x));
+		}
 		long lrint () const {
 			return fp64_lrint (x);
 		}

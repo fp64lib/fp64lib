@@ -38,84 +38,37 @@
 	 in magnitude. When x is a NaN, then the result is x, i.e. NaN.
  */
 
-FUNCTION fp64_nextUp
+ENTRY fp64_nextUp
+	XCALL _U(__fp64_isInfNan)
+	brcs .L_ret					; NaN --> NaN
+	brne 1f						; finite
+	sbrs rA7, 7					; skip RET if -Inf
+	ret							; +Inf --> +Inf
+1:								; finite and -Inf
+	ldi	XL, 1					; value to subtract to get next = x < 0 ? 1 : -1
+	sbrs rA7, 7
+	ldi XL, -1
+	sub rA0, XL					; A -= XL
+	sbrs XL, 7					;      XL := hi8 (sign_extend (XL))
+	ldi  XL, 0
+	sbc rA1, XL					; continue A -= XL
+	sbc rA2, XL
+	sbc rA3, XL
+	sbc rA4, XL
+	sbc rA5, XL
+	sbc rA6, XL
+	sbc rA7, XL
+	brvc .L_ret
+	;; Signed overflow <=> A was -0 = 0x80..00
+	XCALL _U(__fp64_zero)		; -0 --> +tiny
+	ldi rA0, 1
+.L_ret:
+	ret
 
 ENTRY fp64_nextDown
-GCC_ENTRY __nextDown
 	; nextDown(x) = -nextUp(-x)
 	subi rA7, 0x80				; create -x’s
 	rcall fp64_nextUp
 	subi rA7, 0x80				; create -nextUp(-x)
 	ret
-
-.L_NaN:
-	breq .L_Inf
-	XJMP _U(__fp64_nan)			; case 1: return NaN for NaN
-
-.L_Inf:
-	brts .L_negative			; case 2a: return biggest negative number for -Inf
-	XJMP _U(__fp64_inf)			; case 2b: return +Inf for +Inf
-
-ENTRY fp64_nextUp
-GCC_ENTRY __nextUp
-	bst rA7, 7					; save sign
-	andi rA7, 0x7f				; clear sign
-	cpi rA7, 0x7f				; is x = NaN or Inf
-	brne .L_check0
-	cpi rA6, 0xf0
-	brcs .L_check0				; no, continue with checks
-
-	; x is either +/-INF or +/-NaN
-	XCALL _U(__fp64_cpc0A5)		; check all other digits, Z is set if digits == 0
-	brne .L_done				; digits != 0 --> x is NaN, return it
-	; x is +/-INF
-	brtc .L_done				; for x == +Inf, return +Inf
-	rjmp .L_not0				; find first number next to -Inf
-
-.L_check0:
-	adiw rA6, 0					; is x == +/-0?
-	brne .L_not0
-	XCALL _U(__fp64_cpc0A5)		; check all digits, Z is set if x==0
-	brne .L_not0				; x != 0 --> normal or subnormal number
-
-	clt							; -0 is handled like +0, ignore sign
-
-.L_not0:
-	mov r0, r1					; get +1 into r0
-	sec
-	rol r0
-
-	brts .L_negative			; handle negative numbers
-
-.L_positive:
-	; handle positive numbers
-	add rA0, r0					; add 1 to the first significand bit
-	adc rA1, r1
-	adc rA2, r1
-	adc rA3, r1
-	adc rA4, r1
-	adc rA5, r1
-	adc rA6, r1
-	adc rA7, r1
-
-.L_done:
-	; rcall __fp64_saveAB
-	ret
-
-.L_negative:
-	; normal case for negative numbers, we can decrease by 1 ulp
-	sub rA0, r0
-	sbc rA1, r1
-	sbc rA2, r1
-	sbc rA3, r1
-	sbc rA4, r1
-	sbc rA5, r1
-	sbc rA6, r1
-	sbc rA7, r1
-	bld rA7, 7			; restore sign
-	rjmp  .L_done
-
-.L_retZero:
-	XJMP _U(__fp64_szero)
-
 ENDFUNC
