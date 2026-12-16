@@ -164,7 +164,6 @@ ENTRY_DOUBLE cos cosl
 
 	sbr rA7, 0x80				; subtract the always positive product
 	XCALL _U(__fp64_add_pse)
-	bld rA7, 7
 
 	X_movw YL, rAE0
 	XJMP _U(__fp64_movCA)
