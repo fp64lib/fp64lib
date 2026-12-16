@@ -103,7 +103,7 @@ ENTRY __fp64_arsinh_asin
 	push rAE1
 	push rAE0
 
-	XCALL _U(__fp64_muldf3_pse)	; x2 = x^2
+	XCALL _U(__fp64_mul_pse)	; x2 = x^2
 	adiw rAE0, 1				; x2 *= 2, won't overflow and works for 0
 	bst YL, F_HYPER				; sign(x2) = hyperbolic ? 1 : 0
 	bld rA7, 7
@@ -164,13 +164,13 @@ ENTRY __fp64_arsinh_asin
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
-	XCALL _U(__fp64_divdf3_pse) ; res = res / x3 = Numerator / Denominator
+	XCALL _U(__fp64_div_pse)	; res = res / x3 = Numerator / Denominator
 
 	pop rBE0					; get B = factor
 	pop rBE1
 	XCALL _U(__fp64_popB)
 
-	XCALL _U(__fp64_muldf3_pse) ; res / x3 * x1 or res / x3 * sqrt(2*|x|)
+	XCALL _U(__fp64_mul_pse)	; res / x3 * x1 or res / x3 * sqrt(2*|x|)
 
 	pop YL						; restore the used callee-saved registers
 	pop YH

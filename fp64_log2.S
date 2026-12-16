@@ -119,7 +119,7 @@ ENTRY_DOUBLE log2 log2l
 	pop rBE0
 	pop rBE1
 
-	XCALL _U(__fp64_divdf3_pse)	; y = (x - 1) / (x + 1)
+	XCALL _U(__fp64_div_pse)	; y = (x - 1) / (x + 1)
 	;; sign(y) = sign(x - 1) = T already
 
 	rcall __fp64_2ln2artanh

@@ -93,7 +93,7 @@ ENTRY_DOUBLE atanh atanhl
 
 	XCALL _U(__fp64_2ln2artanh)	; A = 2/ln2 * artanh (x);  preserves only Y
 	rcall .Ldb_ln2_o_2			; B = ln2 / 2
-	XCALL _U(__fp64_muldf3_pse) ; multiply with B to get rid of factor 2/ln2
+	XCALL _U(__fp64_mul_pse)	; multiply with B to get rid of factor 2/ln2
 
 	XCALL _U(__fp64_rpretA)
 	rjmp .L_popBCret			; restore used registers and return

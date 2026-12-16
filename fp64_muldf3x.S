@@ -90,24 +90,24 @@ ENTRY   __fp64_muldf3x
 	XCALL	_U(__fp64_split3)	; split A and B;  T = A.sign ^ B.sign
 	brcs	0b					; A or B is NaN and/or InF --> special result
 
-	rcall __fp64_muldf3_pse_pushpop5
+	rcall __fp64_mul_pse_pushpop5
 
 	XCALL _U(__fp64_popB)
 	XJMP _U(__fp64_rpretA)		; no, return with proper rounding, including carry
 
 
-/* Like __fp64_muldf3_pse from below, except that it saves / restores
-   rR5..rR8 and rZero (r5..r9) around __fp64_muldf3_pse.
+/* Like __fp64_mul_pse from below, except that it saves / restores
+   rR5..rR8 and rZero (r5..r9) around __fp64_mul_pse.
 */
 
-ENTRY __fp64_muldf3_pse_pushpop5 ; post-split entry
+ENTRY __fp64_mul_pse_pushpop5	; post-split entry
 	push rR5					; save working registers
 	push rR6
 	push rR7
 	push rR8
 	push rZero
 
-	rcall __fp64_muldf3_pse
+	rcall __fp64_mul_pse
 
 	pop rZero
 	pop rR8						; restore used registers
@@ -117,7 +117,7 @@ ENTRY __fp64_muldf3_pse_pushpop5 ; post-split entry
 	ret
 
 /*
-	fp64_splitted __fp64muldf3_pse( fp64_splitted_t A, fp64_splitted_t B )
+	fp64_splitted __fp64mul_pse( fp64_splitted_t A, fp64_splitted_t B )
 	Multiplies two 64-bit floating point numbers that are split,
 	and rounds the result to a 64-bit floating point integer.
 	A and B must not be NaN or +/-Inf --> A and B are both finite.
@@ -138,7 +138,7 @@ ENTRY __fp64_muldf3_pse_pushpop5 ; post-split entry
 			all flags except T
 */
 
-ENTRY   __fp64_muldf3_pse		; post-split entry
+ENTRY   __fp64_mul_pse			; post-split entry
 
 	;; If either of A or B is zero, return 0.
 	mov r0, rB6
