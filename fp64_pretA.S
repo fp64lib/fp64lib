@@ -30,42 +30,49 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-FUNCTION __fp64_pretA
+/* float64_t __fp64_pretA( non-standard A );
+	Internal function to pack an expanded floating point number
+	from internal format into IEEE 754 double format.
+	The lower 3 bits of rA0 are discarded/truncated --> round to 0.
+
+	Input:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0  rAE1.rAE0	- A in expanded form
+		T										- sign of A
+	Output:
+		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0			- IEEE 754 double result
+	Unchanged:
+		XL, XH - untouched
+ */
+
+ENTRY __fp64_pretA
+	clc						; C = 0 --> no rounding
+	rjmp 0f
 
 /* See fp64_fsplit3.S for an overview of the expanded format.
 
-   float_64 __fp64_rpretA( non-standard A );
-     Internal function to round a 64-bit floating point number and
-	 pack it from internal format into external IEEE 754 format.
+	float64_t __fp64_rpretA( non-standard A );
+		Internal function to round an expanded floating point number and
+		pack it from internal format into external IEEE 754 format.
 
-   Input:
-     rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa of A,
-	 rAE1.rAE0					 - exponent of A
-	 T							 - sign of A
-   Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 format
-     XL, XH - untouched
+	Input:
+		rA6.rA5.rA4.rA3.rA2.rA1.rA0   rAE1.rAE0	- A in expanded form
+		T										- sign of A
+	Output:
+		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0			- rounded IEEE 754 double result
+	Unchanged:
+		XL, XH - untouched
+
+	This is actually the only place where rounding is performed - none of
+	the expanded arithmetic routines performs any rounding (except for the
+	implicit rounding due to finite precision).  Letting the expanded routines
+	perform rounding has only a marginal effect on the final precision and
+	is not worth the hassle.
  */
 
 ENTRY __fp64_rpretA
-	clc					; default: do not take carry into account
-ENTRY __fp64_rcpretA
+	sec							; C = 1 --> round
+0:	sbc r0, r0					; r0 = CCCCCCCC = C ? 0xff : 0
 
-/* float_64 __fp64_pretA( non-standard A );
-	 Internal function to pack a 64-bit floating point number
-	 from internal format into external IEEE 754 format.
-	 Lower 3 bits of rA0 are discarded/truncated --> round to 0
-
-   Input:
-	 rA6.rA5.rA4.rA3.rA2.rA1.rA0 - mantissa of A
-	 rAE1.rAE0					 - exponent of A
-	 T							 - sign of A
-   Output:
-	 rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result in IEEE 754 format
- */
-
-
-ENTRY __fp64_pretA
 	.sbrs_callj rA6, 7			; zero?
 .L_szero:
 	XJMP _U(__fp64_szero)		; yes: return ±0
@@ -86,6 +93,8 @@ ENTRY __fp64_pretA
 	XCALL _U(__fp64_lsrA)		; also set C for rounding
 	dec rA7
 	brne .Loop1
+
+	adc r0, r1					; C := C && rounding
 
 	adc rA0, r1					; round according to C
 	adc rA1, r1

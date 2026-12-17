@@ -30,20 +30,10 @@
    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
    POSSIBILITY OF SUCH DAMAGE. */
 
-/* <non_standard> __fp64addsf3x (float64_t A, float64_t B);
-     Internal function to add 64-bit floating point numbers.
-
-   Input:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - arg. A
-     rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0 - arg. B
-   Output:
-     rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 - result A - B
- */
-
 #include "fp64asm.h"
 #include "fp64def.h"
 
-FUNCTION __fp64addsf3x
+FUNCTION fp64_add
 
 /*	Special cases:  A or B is NaN and/or ±Inf and/or ±0
 	In any case, A - B is implemented as A + (-B).
@@ -88,7 +78,7 @@ FUNCTION __fp64addsf3x
 
 /*	float64_t fp64_sub( float64_t A, float64_t B )
 	Subtracts two 64-bit floating point numbers
-	and rounds result to a 64-bit floating point number
+	and rounds the result to a 64-bit floating point number.
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A - B
@@ -100,8 +90,8 @@ GCC_ENTRY __subdf3
 	rjmp 1f
 
 /*	float64_t fp64_add( float64_t A, float64_t B )
-	Adds two 64-bit floating point numbers
-	and rounds result to a 64-bit floating point number
+	Adds two 64-bit floating point numbers and rounds the result to
+	a 64-bit floating point number.
 
 	Return:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0	result = A + B
@@ -109,7 +99,6 @@ GCC_ENTRY __subdf3
 
 ENTRY fp64_add
 GCC_ENTRY __adddf3
-ENTRY __fp64_adddf3x
 	clr XL						; don't flip sign(B) for addition
 1:	XCALL _U(__fp64_pushB)
 	eor rB7, XL					; turn subtraction into addition of negated
