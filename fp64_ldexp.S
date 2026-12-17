@@ -64,7 +64,7 @@ ENTRY_DOUBLE scalbn scalbnl
 	adc rAE1, rB7
 	brvs .L_Inf_or_0			; cases 4, 5: signed overflow of 16-bit expo
 
-	XJMP _U(__fp64_pretA)		; pack and return x
+	XJMP _U(__fp64_rpretA)		; pack and return x
 
 .L_nf:
 	;; Handle non-finite cases NaN and +/-Inf.
