@@ -67,19 +67,18 @@ FUNCTION fp64_atan
 	; case |   x     | atan(x)
 	;------+---------+----------
 	;  1   |  NaN    |   NaN
-	;  2   | +/-Inf  | +/-PI/2
-	;  3   | +/-0.0  | +/-0.0
-	;  4   | |x|>1.0 | pi/2-atan(1/x)
+	;  2   | ±Inf    | ±pi/2
+	;  3   | ±0.0    | ±0.0
+	;  4   | |x| ≥ 1 | pi/2 - atan(1/x)
 	;  5   |  else   |  atan(x)
 
-	; case 1: NaN
-.L_nan:
+	; cases 1, 2: NaN or ±Inf
+.L_nf:
 	breq .L_inf
-	XJMP _U(__fp64_nan)
+	XJMP _U(__fp64_nan)			; case 1
 
-	; case 2: +/-Inf --> return +/- PI/2
 .L_inf:
-	XJMP _U(__fp64_pi2)
+	XJMP _U(__fp64_pi2)			; case 2: ±Inf --> ±pi/2
 
 /*	float64_t fp64_atan( float64_t phi )
 	returns the arcus tangens of phi (inverse function to fp64_tan(x))
@@ -87,15 +86,15 @@ FUNCTION fp64_atan
 ENTRY fp64_atan
 ENTRY_DOUBLE atan atanl
 	XCALL _U(__fp64_splitA)
-	brcs .L_nan					; NaN or +/- INF
-
-	bld rA7, 7					; save sign of x
-	push rA7
+	brcs .L_nf					; NaN or ±Inf
 
 	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
 	push YH
 	push YL
 
+	mov  r0, rAE1				; flags.7 = |x| < 1
+	bld	 r0, 0					; flags.0 = x.sign
+	push r0
 	tst rAE1					; |x| < 1.0?
 	brmi 10f					; yes: negative exponent --> |x| < 1
 
@@ -105,13 +104,9 @@ ENTRY_DOUBLE atan atanl
 
 	XCALL _U(__fp64_ldb_1)
 	XCALL _U(__fp64_swapAB)		; B = |x|, A = 1.0
-
 	XCALL _U(__fp64_div_pse)	; 1/|x|
-	inc r1						; flag = true
 
 10: ; here: A = |x| or 1/|x|
-	push r1						; save flag
-	clr r1
 	clt
 
 	XCALL _U(__fp64_movBAx)		; B = A = |x|
@@ -156,25 +151,17 @@ ENTRY_DOUBLE atan atanl
 
 	XCALL _U(__fp64_mul_pse)	; res = z / y * res
 
-	pop r0						; retrieve flag
-	tst r0
-	breq 19f
+	pop  YL						; flags
+	sbrc YL, 7					; flags.7 = |x| < 1 ?
+	rjmp 19f					; yes
 
-	; yes: adjust result to PI/2 - res
-	XCALL _U(__fp64_ldb_pi2)
+	XCALL _U(__fp64_ldb_pi2)	; no: |x| ≥ 1: adjust result to PI/2 - res
 	XCALL _U(__fp64_sub_pse)	; compute res - PI/2
-	bld rA7, 7					; res = -res --> res = PI/2 - res
-	subi rA7, 0x80
 
-19:
+19:	bst YL, 0					; install result sign flags.0
 	pop YL						; restore all callee-saved regs
 	pop YH
 	XCALL _U(__fp64_popBC)		; restore register set
-
-	pop r0						; retrieve sign(x)
-	bst r0, 7					; yes, return res*sign
-
-.L_retA:
 	XJMP _U(__fp64_rpretA)		; return res
 ENDFUNC
 
