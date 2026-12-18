@@ -64,18 +64,15 @@ ENTRY __fp64_powser.signA7
 	XCALL _U(__fp64_movCA)		; save x
 	X_movw  YL, rAE0
 
-	push ZL						; Z is in use by A
-	push ZH
-
 	X_movw ZL, XL
-	LPMX	rcntr, Z+			; load polynom power (3 in our example)
-	sts .L_saveZ+0, ZL			; save pointer to table
-	sts .L_saveZ+1, ZH
-
-	pop ZH
-	pop ZL
+	LPMX	rcntr, Z+			; load polynom degree (3 in our example)
+	push ZH						; and save in a frame of 3
+	push ZL
+	push rcntr
 
 	rcall	.Load10				; load first factor into B (in our example C3)
+
+	X_movw ZL, YL				; restore x.expo
 
 	sbrs rB0, 0					; monic?
 	rjmp 1f						; no: vanilla horner expansion
@@ -85,25 +82,20 @@ ENTRY __fp64_powser.signA7
 	;; we calculate
 	;;     y = C0 + x * (C1 + x * (C2 + x))
 	;; x is already in A.
-	push rcntr					; prepare to enter horner after the first mul
 	rjmp .L_monic
 
 .Loop:
+	push rcntr					; save counter at the bottom of the frame again
 	XCALL _U(__fp64_movBC)		; restore x (was overwritten by loading Cn)
 	X_movw  rBE0, YL
 
-1:	push rcntr					; save counter
-
-	mov r0, rB7					; T = sign(A * B) = sign(A) ^ sign(B)
-	eor r0, rA7
-	bst r0, 7
+1:	eor rA7, rB7				; T = sign(A * B) = sign(A) ^ sign(B)
 
 	;; create x*Cn
 	;; 1st run: x*C3
 	;; 2nd run: (x*C3 + C2)*x
 	;; 3rd run: ((x*C3 + C2)*x + C1)*x
-	XCALL	_U(__fp64_mul_pse_pushpop5)
-	bld rA7, 7
+	XCALL	_U(__fp64_mul_pse_pushpop5) ; leaves rA7 alone
 
 	rcall .Load10
 
@@ -114,20 +106,24 @@ ENTRY __fp64_powser.signA7
 	;; 3rd run: ((x*C3 + C2)*x + C1)*x + C0
 	XCALL	_U(__fp64_add_pse)
 
-	pop rcntr					; retrieve counter
+	pop rcntr					; retrieve counter from bottom of stack frame
 	dec	rcntr					; 1st Run: 3-->2, 2nd: 2-->1, 3rd 1-->0 = stop
-	brne	.Loop				; repeat until all constants processed
+	brne	.Loop				; repeat until all coefficients are processed
+
+	pop r0						; de-allocate stack frame (lest rcntr)
+	pop r0
 	ret
 
-	; load an unpacked 10 byte number from program memory
-	; location will be retrieved from .L_saveZ, .L_saveZ+1
+;;; Load a "compressed" 10-byte number from program memory.
+;;; The location lives in the stack frame and in RAMPZ.
 .Load10:
-
 	push ZL
 	push ZH
 
-	lds ZL, .L_saveZ+0			; load table pointer
-	lds ZH, .L_saveZ+1
+	.get_SP XL
+	adiw XL, 1 + PC_SIZE + 3	; +3: pushed ZH, ZL, rcntr
+	ld ZL, X+					; load table pointer
+	ld ZH, X+
 
 	LPMX	rB6, Z+				; load next constant from program memory
 	LPMX	rB5, Z+
@@ -136,22 +132,21 @@ ENTRY __fp64_powser.signA7
 	LPMX	rB2, Z+
 	LPMX	rB1, Z+
 	LPMX	rB0, Z+
+	LPMX	r0, Z+				; expo.lo | sign
+
+	st -X, ZH					; save post-incremented table pointer
+	st -X, ZL
 
 	;; The exponent is stored as int7_t with a bias of 0, same
 	;; bias like used by fp64lib's expanded format.
-	LPMX	rBE0, Z+			; expo.lo | sign
+	mov		rBE0, r0			; expo.lo | sign
 	asr		rBE0				; shift exponent into place, C = sign
 	sbc		rB7, rB7			; install sign
-	ldi		rBE1, 0				; expo.hi = sign-extend expo.lo
-	sbrc	rBE0, 7
-	ldi		rBE1, -1
-
-	sts .L_saveZ+0, ZL			; save post-incremented table pointer
-	sts .L_saveZ+1, ZH
+	lsl		r0					; C = expo.sign
+	sbc		rBE1, rBE1			; expo.hi = sign-extend expo.lo
 
 	pop ZH
 	pop ZL
-
 	ret
 
 #ifdef CHECK_POWSER
@@ -235,8 +230,3 @@ OBJECT __testTablex1
 	.byte 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00	; 0x0000000000000000 = 0.0
 ENDOBJ __testTablex1
 #endif /* CHECK_POWSER */
-
-NOINIT_SECTION
-OBJECT .L_saveZ
-    .skip 2				; scratch area to save Z pointer to table
-ENDOBJ .L_saveZ
