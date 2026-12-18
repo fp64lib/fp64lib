@@ -94,24 +94,4 @@ ENTRY __fp64_cpc0A5
 	cpc r1, rA4
 	cpc r1, rA5
 	ret
-
-/*	__fp64_cpc0B5() compare B with 0
-   Input:
-		rB5.rB4.rB3.rB2.rB1.rB0	 - B in unpacked format
-   Return:
-		C=1		0 > B
-		C=0 Z=1 0 == B
-		C=0 Z=0 0 < B
-	Modifies:
-		SREG
- */
-
-ENTRY __fp64_cpc0B5
-	cp	r1, rB0		; check rest of mantissa
-	cpc r1, rB1
-	cpc r1, rB2
-	cpc r1, rB3
-	cpc r1, rB4
-	cpc r1, rB5
-	ret
 ENDFUNC
