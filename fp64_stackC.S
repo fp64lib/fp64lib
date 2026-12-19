@@ -29,93 +29,48 @@
 
 #include "fp64asm.h"
 #include "fp64def.h"
+#include "fp64stack.h"
 
 /* stack manipulation routines for C register set */
-FUNCTION __fp64_stack
 
 /* __fp64_pushCB() save C & B register set in stack
-	Does not rely on YL,YH being the frame pointer
-	Function must be called via rcall or call, cannot be a target of rjmp/jmp!
-
+	Does not rely on Y being the frame pointer
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
 	Input:
-		rC7.rC6.rC5.rC4.rC3.rC2.rC1.rC0  - C will be saved on stack
 		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B will be saved on stack
+		rC7.rC6.rC5.rC4.rC3.rC2.rC1.rC0  - C will be saved on stack
 	Return:
 		nothing
 	Modifies:
-		nothing - also SREG is preserved
+		SREG.H, SP decrements by 16, no other regs change
  */
 
 ENTRY __fp64_pushCB
-	sts __fp64_saver01, r0		; save r0 & r1
-	sts __fp64_saver01+1, r1
-
-	pop r0						; get return address
-	pop r1
-#if PC_SIZE == 3
-	sts  __fp64_saver01+2, r0
-	pop r0
-#endif
-
-	push rC7					; save B as it will be modified
-	push rC6
-	push rC5
-	push rC4
-	push rC3
-	push rC2
-	push rC1
-	push rC0
-
-	XJMP _U(__fp64_pushB_int)	; continue with pushing B
-
+	.push_16	rB7,rB6,rB5,rB4,rB3,rB2,rB1,rB0, \
+				rC7,rC6,rC5,rC4,rC3,rC2,rC1,rC0
 
 /* __fp64_popBC() restore B & C register set
-	Does not rely on YL,YH being the frame pointer
-	!!! Function MUST be called via XCALL and MUST NOT be a target of XJMP!
-	!!! Function call MUST NOT be followed by a RET instruction!  Use
-    !!! XJMP _U(__fp64_popBCret)  from below instead.
+	Does not rely on Y being the frame pointer
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
+	!!! Function call MUST NOT be followed by a RET instruction!
+	!!! Use  XJMP _U(__fp64_popBCret)  instead.
 	Input:
 		none
 	Return:
-		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B restored from stack, as originally pushed by __fp64_pushCB
-		rC7.rC6.rC5.rC4.rC3.rC2.rC1.rC0  - C restored from stack, as originally pushed by __fp64_pushCB
+		rC7.rC6.rC5.rC4.rC3.rC2.rC1.rC0  - C restored from stack
+		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B restored from stack
+		SREG							 - unchanged except H
 	Modifies:
-		nothing - also SREG is preserved
+		SREG.H, SP increments by 16, no other regs change
  */
 
-ENTRY   __fp64_popBC
-	sts __fp64_saver01, r0	; save r0 & r1
-	sts __fp64_saver01+1, r1
-
-	pop r0				; get return address
-	pop r1
-#if PC_SIZE == 3
-	sts  __fp64_saver01+2, r0
-	pop r0
-#endif
-
-	pop rB0				; restore B
-	pop rB1
-	pop rB2
-	pop rB3
-	pop rB4
-	pop rB5
-	pop rB6
-	pop rB7
-
-	pop rC0				; restore C
-	pop rC1
-	pop rC2
-	pop rC3
-	pop rC4
-	pop rC5
-	pop rC6
-	pop rC7
-
-	XJMP _U(__fp64_L_ret)
+ENTRY __fp64_popBC
+	clh
+	.pop_16	rC0,rC1,rC2,rC3,rC4,rC5,rC6,rC7, \
+			rB0,rB1,rB2,rB3,rB4,rB5,rB6,rB7, __fp64_popB.tail
 
 /* Run __fp64_popBC and return.
-   This fun MUST be invoked by JMP or RJMP!  */
+   !!! Function MUST be invoked via XJMP!  */
 
 ENTRY   __fp64_popBCret
 	rcall __fp64_popBC
