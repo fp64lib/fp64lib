@@ -87,7 +87,7 @@
 ENTRY __fp64_arsinh_asin
 	;; Flags passed in YL
 
-	XCALL _U(__fp64_pushCB)		; save the used callee-saved registers
+	XCALL _U(__fp64_pushBC)		; save the used callee-saved registers
 	push YH
 	push YL
 
@@ -174,7 +174,7 @@ ENTRY __fp64_arsinh_asin
 
 	pop YL						; restore the used callee-saved registers
 	pop YH
-	XJMP _U(__fp64_popBCret)
+	XJMP _U(__fp64_popCBret)
 ENDFUNC
 
 PGMX_SECTION (fp64.arsinh_asin)

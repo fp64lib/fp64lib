@@ -66,14 +66,14 @@ ENTRY_DOUBLE sinh sinhl
 
 .L_use_poly:
 	XCALL _U(__fp64_splitA)		; x is finite --> no need to handle C = 1
-	XCALL _U(__fp64_pushCB)
+	XCALL _U(__fp64_pushBC)
 	push YL
 	push YH
 	LPMX_INIT XL, .L_asinq		; sinh(x) = x * S(x^2)
 	XCALL _U(__fp64_powsodd)	; packed result (C = 1) doesn't occur
 	pop YH
 	pop YL
-	XCALL _U(__fp64_popBC)
+	XCALL _U(__fp64_popCB)
 	XJMP _U(__fp64_rpretA)		; deflate
 ENDFUNC
 

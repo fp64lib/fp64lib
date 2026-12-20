@@ -80,7 +80,7 @@ FUNCTION fp64_modf
 
 ENTRY fp64_modf
 ENTRY_DOUBLE modf modfl
-	XCALL _U(__fp64_pushCB)	; save used registers
+	XCALL _U(__fp64_pushBC)	; save used registers
 	push rB7				; and iptr
 	push rB6
 
@@ -159,5 +159,5 @@ ENTRY_DOUBLE modf modfl
 	st Z+, rB7
 
 99:	; restore used B and C registers and return with A = modf(x)
-	XJMP _U(__fp64_popBCret)
+	XJMP _U(__fp64_popCBret)
 ENDFUNC

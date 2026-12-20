@@ -161,7 +161,7 @@ ENTRY __fp64_ftoa_pse
 	sts .L_bufp+1, XL
 	sts .L_sepExp, rB4			; flag for separating significand and mantissa
 
-	XCALL _U(__fp64_pushCB) ; save registers used by 10pown
+	XCALL _U(__fp64_pushBC) ; save registers used by 10pown
 	XCALL _U(__fp64_pushA)	; save registers used by 10pown
 
 	push rExp2L				; save exponent of A
@@ -327,7 +327,7 @@ ENTRY __fp64_ftoa_pse
 	pop rExp10L
 	pop rExp10H
 
-	XCALL _U(__fp64_popBC)		; restore register set
+	XCALL _U(__fp64_popCB)		; restore register set
 
 	X_movw ZL, rB2			; // if exp10 != NULL, store exponent base 10 here
 	adiw ZL, 0

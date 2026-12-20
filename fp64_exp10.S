@@ -56,10 +56,10 @@ ENTRY_DOUBLE pow10 pow10l
 	XCALL _U(__fp64_splitA)
 	brcs .L_nf					; A is not finite: C = 1 means packed
 
-	XCALL _U(__fp64_pushCB)     ; preserve registers
+	XCALL _U(__fp64_pushBC)     ; preserve registers
 	rcall .Ldb_ln10_o_ln2
 	XCALL _U(__fp64_mul_pse)	; 10^x = 2^{x * ln10 / ln2}
-	XCALL _U(__fp64_popBC)      ; restore registers
+	XCALL _U(__fp64_popCB)      ; restore registers
 	XJMP  _U(__fp64_pow2_pse)
 
 .Ldb_ln10_o_ln2:

@@ -55,7 +55,7 @@ ENTRY_DOUBLE atanh atanhl
 	brlo .L_small				; |x| < ≈0.1715: use polynomial from log2
 
 	;; 0.1715 < |x| < 1:  spell out artanh(x) = 1/2 ln ((1 + x) / (1 - x))
-	XCALL _U(__fp64_pushCB)		; preserve used registers
+	XCALL _U(__fp64_pushBC)		; preserve used registers
 	XCALL _U(__fp64_movBA)		; put x in B
 
 	XCALL _U(__fp64_one)		; C = 1 - x
@@ -73,8 +73,8 @@ ENTRY_DOUBLE atanh atanhl
 	ldi rB7, hi8(-1)
 	XCALL _U(fp64_ldexp)		; 1/2 * ln ((1 + x) / (1 - x))
 
-.L_popBCret:
-	XJMP _U(__fp64_popBCret)	; restore used registers and return
+.L_popCBret:
+	XJMP _U(__fp64_popCBret)	; restore used registers and return
 
 .L_inf_or_nan:
 	brne .L_NaN					; |x| ≥ 1 + 1/32 or NaN
@@ -89,14 +89,14 @@ ENTRY_DOUBLE atanh atanhl
 .L_small:
 	;; |x| < ≈0.1715: use polynomial from log2
 	XCALL _U(__fp64_splitA)
-	XCALL _U(__fp64_pushCB)		; preserve used registers
+	XCALL _U(__fp64_pushBC)		; preserve used registers
 
 	XCALL _U(__fp64_2ln2artanh)	; A = 2/ln2 * artanh (x);  preserves only Y
 	rcall .Ldb_ln2_o_2			; B = ln2 / 2
 	XCALL _U(__fp64_mul_pse)	; multiply with B to get rid of factor 2/ln2
 
 	XCALL _U(__fp64_rpretA)
-	rjmp .L_popBCret			; restore used registers and return
+	rjmp .L_popCBret			; restore used registers and return
 
 .Ldb_ln2_o_2:
 	push ZL

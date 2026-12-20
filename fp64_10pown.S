@@ -127,7 +127,7 @@ ENTRY __fp64_10pown
 			*exp2			exponent in base 2 of result
  */
 ENTRY fp64_10pown
-	XCALL _U(__fp64_pushCB) ; preserve register set
+	XCALL _U(__fp64_pushBC) ; preserve register set
 
 	X_movw XL, rA6				; for __fp64_10pown, n has to be in XH.XL
 	push rA4					; save pointer
@@ -143,5 +143,5 @@ ENTRY fp64_10pown
 	st X, rAE1
 
 1:
-	XJMP _U(__fp64_popBCret)	; restore register set and return
+	XJMP _U(__fp64_popCBret)	; restore register set and return
 ENDFUNC
