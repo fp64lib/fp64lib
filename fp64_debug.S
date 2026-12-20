@@ -287,6 +287,40 @@ ENTRY __fp64_check_powserexp
 	ret
 #endif /* !defined(CHECK_POWSER) */
 
+/*  uint64_t __fp64_domul64AB (uint64_t A, uint64_t B);
+    return top 64 bits of unsigned widening 128-bit multiplication A = A * B
+	input	rA7..rA0		uint64_t A
+			rB7..rB0		uint64_t B
+	output	rA7...rA0		top 64 bit of 128-bit result A * B
+
+	This function isn't used anywhere in productive code,
+	a protoype in fp64debug.h is the only mention.
+ */
+
+ENTRY __fp64_domul64AB
+	push rC0	; save C registers
+	push rC1
+	push rC2
+	push rC3
+	push rC4
+	push rC5
+	push rC6
+	push rC7
+
+	XCALL _U(__fp64_mul64AB)	; C = A * B
+
+	XCALL _U(__fp64_movAC)		; move result to A
+
+	pop rC7		; restore registers
+	pop rC6
+	pop rC5
+	pop rC4
+	pop rC3
+	pop rC2
+	pop rC1
+	pop rC0
+	ret
+
 ENDFUNC
 
 NOINIT_SECTION
