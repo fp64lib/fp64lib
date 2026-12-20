@@ -280,37 +280,4 @@ ENTRY __fp64_mul64AB
 	pop ZL
 
 	ret
-
-/*  uint64_t __fp64_domul64AB (uint64_t A, B);
-    return top 64 bit of unsigned multiplication A = A*B
-	input	rA7..rA0		64 bit of A
-			rB7..rB0		64 bit of B
-	output	rA7...rA0		top 64 bit of result A*B
- */
-
-ENTRY __fp64_domul64AB
-	push rC0	; save C registers
-	push rC1
-	push rC2
-	push rC3
-	push rC4
-	push rC5
-	push rC6
-	push rC7
-
-	XCALL _U(__fp64_mul64AB)	; C = A * B
-
-	XCALL _U(__fp64_movAC)		; move result to A
-
-	pop rC7		; restore registers
-	pop rC6
-	pop rC5
-	pop rC4
-	pop rC3
-	pop rC2
-	pop rC1
-	pop rC0
-
-	ret
-
 ENDFUNC
