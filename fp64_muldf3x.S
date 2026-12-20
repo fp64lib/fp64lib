@@ -50,8 +50,6 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-.require_mul
-
 FUNCTION __fp64_muldf3x
 
 	; A or B is NaN and/or Inf
@@ -132,7 +130,7 @@ ENTRY __fp64_mul_pse_pushpop5	; post-split entry
 
 	Modifies (beside registers used for return):
 			rZero, rR8..rR5 (=r5..r9)
-			rB6..rB0, rBE0, rBE1
+			rB6..rB0
 			r0
 			all flags except T
 */
@@ -150,6 +148,7 @@ ENTRY   __fp64_mul_pse			; post-split entry
 	add		rAE0, rBE0
 	adc 	rAE1, rBE1
 
+#ifdef __AVR_HAVE_MUL__
 	; core algorithm for multiplication
 	; multiplication will be computed with 72 bit precision --> max error ±1 LSB
 #define MM0 rR6 /* r8 */
@@ -409,4 +408,81 @@ ENTRY   __fp64_mul_pse			; post-split entry
 	X_movw rA0,MM2
 
 	ret
+
+#else /* to __AVR_HAVE_MUL__ */
+	;; Without MUL, fallback to DImode * DImode = TImode as used
+	;; by libgcc to implement UDQmode (unsigned long long fract)
+	;; multiplication.  This is painstakingly slow and only available
+	;; since GCC 17 but better than nothing.
+
+	bld r0, 7					; porcelaine
+	push r0
+	push XH
+	push XL
+	push rA7
+	push rB7
+	push r4
+	push r3
+	push r2
+
+	;; Prepare for unsigned widening uint128_t = uint64_t * uint64_t
+	;; multiplication:  uint128_t r10[16] = (uint128_t) r18[8] * r10[8].
+	mov	rA7, rA6
+	mov	rA6, rA5
+	mov	rA5, rA4
+	mov	rA4, rA3
+	mov	rA3, rA2
+	mov	rA2, rA1
+	mov	rA1, rA0
+	clr rA0
+	mov	rB7, rB6
+	mov	rB6, rB5
+	mov	rB5, rB4
+	mov	rB4, rB3
+	mov	rB3, rB2
+	mov	rB2, rB1
+	mov	rB1, rB0
+	clr rB0
+
+	push rAE1
+	push rAE0
+	XCALL _U(__umulditi3_raw)	; only keeps Y
+	pop rAE0
+	pop rAE1
+
+	;; UDQmode has the decimal point above A7.7, so ajust for mantissa
+	;; which has the decimal point above A7.6.
+	adiw rAE0, 1
+
+	tst rA7						; normalize if needed
+	brmi 0f
+	lsl	rA0						; mantissa <<= 1
+	rol rA1
+	rol rA2
+	rol rA3
+	rol rA4
+	rol rA5
+	rol rA6
+	rol rA7						; assert (A7.7 == 1)
+	sbiw rAE0, 1				; exponent--
+
+0:	mov rA0, rA1
+	mov rA1, rA2
+	mov rA2, rA3
+	mov rA3, rA4
+	mov rA4, rA5
+	mov rA5, rA6
+	mov rA6, rA7
+
+	pop r2
+	pop r3
+	pop r4
+	pop	rB7
+	pop	rA7
+	pop XL
+	pop XH
+	pop r0
+	bst r0, 7
+	ret
+#endif /* to __AVR_HAVE_MUL__ */
 ENDFUNC

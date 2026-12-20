@@ -33,8 +33,6 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-.require_mul
-
 #define MAX_SIGNIFICAND		17
 #define	MAX_EXPONENT		3
 #define rExp2L				ZL
@@ -361,9 +359,17 @@ ENTRY   fp64_strtod
 	cpi rCh, '9'+1
 	brge 36f			; if no digit, stop conversion
 
+#ifdef __AVR_HAVE_MUL__
 	ldi rExp2H, 10
 	mul rExp2L, rExp2H
 	mov rExp2L, r0		; exp = first digit * 10
+#else
+	lsl rExp2L			; 2*
+	mov r0, rExp2L		; 2*
+	lsl rExp2L			; 4*
+	lsl rExp2L			; 8*
+	add rExp2L, r0		; 8* + 2*
+#endif
 	subi rCh, '0'
 	add rExp2L, rCh		; 		+ 2nd digit
 
@@ -372,8 +378,13 @@ ENTRY   fp64_strtod
 	brlo 36f			; if no digit, stop conversion
 	cpi rCh, '9'+1
 	brge 36f			; if no digit, stop conversion
+#ifdef __AVR_HAVE_MUL__
 	mul rExp2L, rExp2H
 	X_movw rExp2L, r0	; first two digits * 10
+#else
+	;; Out-lined since otherwise the code exceeds branch offsets.
+	rcall .L_mul10_nomul
+#endif
 	subi rCh, '0'
 	clr r1				; restore r1 to 0
 	add rExp2L, rCh		; + 3rd digit
@@ -499,6 +510,21 @@ ENTRY   fp64_strtod
 99:	lds r0, .L_sign			; set T flag based on sign of significand
 	bst r0, 0
 	ret
+
+#ifndef __AVR_HAVE_MUL__
+.L_mul10_nomul:
+	lsl rExp2L			; 2*	≤ 198
+	clr rExp2H
+	X_movw r0, rExp2L	; 2*
+	lsl rExp2L			; 4*
+	rol rExp2H
+	lsl rExp2L			; 8*
+	rol rExp2H
+	add rExp2L, r0		; 10*
+	adc rExp2H, r1
+	ret
+#endif
+
 ENDFUNC
 
 NOINIT_SECTION

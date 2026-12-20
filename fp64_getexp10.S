@@ -31,7 +31,6 @@
 #include "fp64def.h"
 
 .require_lpmx
-.require_mul
 
 /*  int16_t __fp64_getExp10(int16_t n);
 	int16_t __fp64_getExp10r(int16_t n);
@@ -74,7 +73,7 @@ ENTRY __fp64_getExp10int
 	; exp2 * 301 = exp2 * 256 + exp2 * 32 + exp2 * 8 + exp2 * 4 + exp2
 	; rB2.rB1.rb0 = rExp2H * 301 			// 301 = 1000*log2(10)
 	; rExp10H.rExp10L = rB2.rB1.rB0 / 1000	// --> rExp10 = rExp2 * log2(10)
-
+#ifdef __AVR_HAVE_MUL__
 	ldi rExp10L, lo8(301)
 	mul rExp10L, rExp2L
 	X_movw rB0, r0
@@ -82,6 +81,32 @@ ENTRY __fp64_getExp10int
 	mul rExp10L, rExp2H
 	add rB1, r0
 	adc rB2, r1				; rB2.rB1.rB0 = 45 * exp2
+#else
+	;; goal: 45* = lo8(301)
+	X_movw rB0, rExp2L		; 1*
+	ldi rExp10L, 0b00010000	; 0 | stop bit
+1:	lsl rB0					; 8* = Ex.B1.B0
+	rol rB1
+	rol rExp10L
+	brcc 1b
+	clr r1					; 9* = Ex.B1.B0
+	add rB0, rExp2L
+	adc rB1, rExp2H
+	adc rExp10L, r1
+	X_movw r0, rB0			; 9* = B2.r1.r0
+	mov rB2, rExp10L
+	lsl r0					; 18* = B2.r1.r0
+	rol r1
+	rol rB2
+	lsl r0					; 36* = B2.r1.r0
+	rol r1
+	rol rB2
+	;; now: B2.r1.r0 = 36*
+	;;      Ex.B1.B0 =  9*
+	add rB0, r0				; 45* = B2.B1.B0
+	adc rB1, r1
+	adc rB2, rExp10L
+#endif /* __AVR_HAVE_MUL__ */
 	add rB1, rExp2L
 	adc rB2, rExp2H			; rB2.rB1.rB0 += 256*exp2
 	clr r1
