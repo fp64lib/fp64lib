@@ -85,7 +85,13 @@ ENTRY_DOUBLE fmax fmaxl
 	brlo .L_retA				; case 1: A is NaN --> return it
 
 	; isNan(B)
-	XCALL _U(__fp64_cpc0B5)
+
+	cp	r1, rB0
+	cpc r1, rB1
+	cpc r1, rB2
+	cpc r1, rB3
+	cpc r1, rB4
+	cpc r1, rB5
 	cpc rBE0, rB6
 	cpc rAE0, rB7
 	brlo .L_retB				; case 2: B is NaN --> return it
