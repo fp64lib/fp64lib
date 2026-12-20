@@ -111,9 +111,9 @@ ENTRY_DOUBLE atan atanl
 
 	XCALL _U(__fp64_movBAx)		; B = A = |x|
 
-	XCALL _U(__fp64_pushA)		; save res = |x| or 1/|x|
-	push rAE1
-	push rAE0
+	XCALL _U(__fp64_pushB)		; save res = |x| or 1/|x|
+	push rBE1
+	push rBE0
 
 	XCALL _U(__fp64_mul_pse)	; x2 = x^2
 

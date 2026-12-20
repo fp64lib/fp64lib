@@ -99,9 +99,9 @@ ENTRY __fp64_arsinh_asin
 	;; mode = asin/h
 	;; * put factor x on the stack
 	;; * compute x2 = ±2 * x^2
-	XCALL _U(__fp64_pushA)		; save factor = x
-	push rAE1
-	push rAE0
+	XCALL _U(__fp64_pushB)		; save factor = x
+	push rBE1
+	push rBE0
 
 	XCALL _U(__fp64_mul_pse)	; x2 = x^2
 	adiw rAE0, 1				; x2 *= 2, won't overflow and works for 0
