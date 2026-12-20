@@ -81,11 +81,11 @@ ENTRY __fp64_sqrt_pse
 #define msk0	rBE0
 #define tv		r0
 
-	push msk5		; save temp registers
+	XCALL _U(__fp64_pushB)	; save temp registers
+	push msk5
 	push msk4
 	push msk3
 	push msk2
-	XCALL _U(__fp64_pushB)
 
 	ldi	msk6, 0x60	; Initial rotation mask   =
 					;	01100000.00000000...00000000
@@ -147,16 +147,11 @@ ENTRY __fp64_sqrt_pse
 4:	sbrs	tv, 1
 	rjmp	.Loop
 
-	X_movw	rA0, rB0	; copy result from rB6.rB5...rB0 to A
-	X_movw	rA2, rB2
-	X_movw	rA4, rB4
-	mov	rA6, rB6
+	XCALL _U(__fp64_movAB)	; copy result from rB6.rB5...rB0 to A
 
-	XCALL _U(__fp64_popB)
-	pop msk2			; restore temporarily used registers
+	pop msk2				; restore temporarily used registers
 	pop msk3
 	pop msk4
 	pop msk5
-
-	ret
+	XJMP _U(__fp64_popBret)
 ENDFUNC
