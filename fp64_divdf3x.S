@@ -31,9 +31,9 @@
    POSSIBILITY OF SUCH DAMAGE. */
 
 /*
-	float64_t __fp64_divdf3( float64_t A, float64_t B )
+	float64_t fp64_div( float64_t A, float64_t B )
 	Divides two 64-bit floating point numbers
-	and rounds result to a 64-bit floating point number
+	and rounds the result to a 64-bit floating point number
 
 	Input:
 		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0 Nominator A
@@ -45,7 +45,7 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-FUNCTION __fp64_divdf3x
+FUNCTION fp64_div
 
 	; do special case handling
 	; A or B is NaN and/or Inf or A is 0
@@ -87,7 +87,6 @@ FUNCTION __fp64_divdf3x
 
 ENTRY fp64_div
 GCC_ENTRY __divdf3
-ENTRY	__fp64_divdf3
 	XCALL _U(__fp64_pushB)
 	XCALL	_U(__fp64_split3)
 	brcs	0b					; handle special cases NaN / Inf
@@ -101,9 +100,8 @@ ENTRY	__fp64_divdf3
 	XJMP _U(__fp64_rpretA)		; round, pack result and return
 
 /*
-	float64_t_intern __fp64_divdf3( float64_t_intern A, float64_t_intern B )
-	Internal routine to divide two 64-bit floating point numbers
-	and rounds result to a 64-bit floating point number
+	float64_t_intern __fp64_div_pse( float64_t_intern A, float64_t_intern B )
+	Routine to divide two expanded floating point numbers ignoring their signs.
 	Does not handle special cases NaN, ±Inf or B = ±0.
 	Doesn't touch T, the sign has to be handled by the caller
 

@@ -117,10 +117,9 @@ ENTRY __fp64_mul_pse_pushpop5	; post-split entry
 	ret
 
 /*
-	fp64_splitted __fp64mul_pse( fp64_splitted_t A, fp64_splitted_t B )
-	Multiplies two 64-bit floating point numbers that are split,
-	and rounds the result to a 64-bit floating point integer.
-	A and B must not be NaN or +/-Inf --> A and B are both finite.
+	fp64_splitted __fp64_mul_pse( fp64_splitted_t A, fp64_splitted_t B )
+	Multiplies two expanded floating point numbers ignoring signs.
+	A and B must both be finite.
 
 	Input:	rAE1.rAE0 rA7..rA0	A in internal expanded format
 `			rAB1.rAB0 rB7..rB0	B in internal expanded format
@@ -409,9 +408,5 @@ ENTRY   __fp64_mul_pse			; post-split entry
 	X_movw rA2,MM4
 	X_movw rA0,MM2
 
-	or MM1, MM0					; are there any trailing bits set?
-	breq .L_ret
-	sbr rA0, 1 					; yes: set LSB to signal possible rounding
-.L_ret:
 	ret
 ENDFUNC
