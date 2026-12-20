@@ -71,34 +71,26 @@ ENTRY_DOUBLE pow powl
 	; ZH.ZL := exponent of y without sign
 	X_movw ZL, rB6				; save exponent and sign
 	andi ZH, 0x7f				; get rid of sign bit
-	XCALL _U(__fp64_isBzero)
-	cpc ZH, r1					; __fp64_isBzero only checks for rB6..rB0
-	breq	.L_one				; y == 0? Yes, case a: return x^+/-0 = +1.0
+	sbiw ZL, 0					; y == 0?
+	rcall .L_cpcB5_0
+	breq	.L_one				; Yes, case a: return x^+/-0 = +1.0
 
 	; preliminary check for significand of A == 0
 	ldi	ZL, 0x3f
 	XCALL _U(__fp64_cpc0A5)
 	brne 0f						; skip a bit of comparisons
 
-	; x == +1.0 ?
-	cpi	rA6, 0xf0
+	cpi	rA6, 0xf0				; x == +1.0 ?
 	cpc	rA7, ZL
-	breq .L_ret					; x == +1.0? Yes, case b: return +1^any = +1.0
+	breq .L_ret					; Yes, case b: return +1^any = +1.0
 
-	; y == 1.0 ?
-0:	cpi rB6, 0xf0
+0:	cpi rB6, 0xf0				; y == +1.0 ?
 	cpc rB7, ZL
-	cpc	rB0, r1
-	cpc	rB1, r1
-	cpc	rB2, r1
-	cpc	rB3, r1
-	cpc	rB4, r1
-	cpc	rB5, r1
-	breq .L_ret					; y == +1.0? Yes, case c: return any^1 = any
+	rcall .L_cpcB5_0
+	breq .L_ret					; Yes, case c: return any^1 = any
 
-	; x >= 0 ?
-	tst	rA7
-	brpl .L_pow					; yes, compute x^y via exp(log(x)*y)
+	tst	rA7						; x >= 0 ?
+	brpl .L_pow					; yes, compute x^y via exp2(log2(x) * y)
 
     ; x < 0, now check if |y| is an odd/even integer
     ; if |y| is an odd integer, then pow(x,y) = -pow(abs(x),y)
@@ -279,4 +271,12 @@ ENTRY_DOUBLE pow powl
 	andi rBE1, 1
 	rjmp 2b
 
+.L_cpcB5_0:
+	cpc	rB0, r1
+	cpc	rB1, r1
+	cpc	rB2, r1
+	cpc	rB3, r1
+	cpc	rB4, r1
+	cpc	rB5, r1
+	ret
 ENDFUNC
