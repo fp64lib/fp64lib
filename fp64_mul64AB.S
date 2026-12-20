@@ -30,8 +30,6 @@
 #include "fp64asm.h"
 #include "fp64def.h"
 
-.require_mul
-
 /*  uint64_t __fp64_mul64AB (uint64_t A, B);
     return top 64 bit of unsigned multiplication C = A*B
 	input	rA7..rA0		64 bit of A
@@ -39,12 +37,14 @@
 	output	rC7...rC0		top 64 bit of result A*B
 	modifies r0
  */
-FUNCTION __fp64_mul64AB
+
 ENTRY __fp64_mul64AB
+
+#ifdef __AVR_HAVE_MUL__
 	push ZL				; need ZL, ZH
 	push ZH
 	clr ZL				; clear ZL as lowest 8 bits for multiplication result
-	clr ZH				; as r1 is used in mul, we use ZH as an always 0 register
+	clr ZH				; as r1 is used in MUL, use ZH as always 0 register
 	X_movw rC6, ZL		; and result
 	X_movw rC4, rC6
 	X_movw rC2, rC6
@@ -280,4 +280,43 @@ ENTRY __fp64_mul64AB
 	pop ZL
 
 	ret
+
+#else /* to __AVR_HAVE_MUL__ */
+
+	XCALL _U(__fp64_pushB)		; porcelaine
+	XCALL _U(__fp64_pushA)
+	bld r0, 7
+	push r0
+	push XL
+	push XH
+	push ZL
+	push ZH
+
+	;; Painstakingly slow and only available since
+	;; GCC 17, but better than nothing.
+	;; uint128_t R10[16] = r18[8] * r10[8]
+	XCALL _U(__umulditi3_raw)	; only keeps Y
+
+	XCALL _U(__fp64_movCA)
+	lsl rB7						; round, C = bit 63
+	adc rC0, r1
+	adc rC1, r1
+	adc rC2, r1
+	adc rC3, r1
+	adc rC4, r1
+	adc rC5, r1
+	adc rC6, r1
+	adc rC7, r1
+
+	pop ZH						; epilogue
+	pop ZL
+	pop XH
+	pop XL
+	pop r0
+	bst r0, 7
+	XCALL _U(__fp64_popA)
+	XJMP  _U(__fp64_popBret)
+
+#endif /* __AVR_HAVE_MUL__ */
+
 ENDFUNC
