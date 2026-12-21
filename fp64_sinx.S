@@ -56,7 +56,7 @@ ENTRY_DOUBLE cos cosl
 	brcc 1f
 	XJMP _U(__fp64_nan)			; A is not finite --> NaN
 
-1:	XCALL _U(__fp64_pushCB)
+1:	XCALL _U(__fp64_pushBC)
 	push YL
 	push YH
 
@@ -152,7 +152,7 @@ ENTRY_DOUBLE cos cosl
 
 	pop YH
 	pop YL
-	XCALL _U(__fp64_popBC)
+	XCALL _U(__fp64_popCB)
 	XJMP  _U(__fp64_rpretA)
 
 ;;; AX := CX := CX - AX * BX

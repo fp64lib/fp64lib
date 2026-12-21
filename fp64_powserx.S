@@ -170,7 +170,7 @@ ENTRY __fp64_check_powsern
 	XCALL	_U(__fp64_splitA)
 	brcs .L_nf
 
-	XCALL _U(__fp64_pushCB) ; preserve register set
+	XCALL _U(__fp64_pushBC) ; preserve register set
 	push YL
 	push YH
 	XCALL _U(__fp64_powser)
@@ -178,7 +178,7 @@ ENTRY __fp64_check_powsern
 
 	pop YH
 	pop YL
-	XCALL _U(__fp64_popBC)	; restore register set
+	XCALL _U(__fp64_popCB)	; restore register set
 
 	LPMX_FINI r1
 	pop XH

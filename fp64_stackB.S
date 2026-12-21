@@ -29,99 +29,75 @@
 
 #include "fp64asm.h"
 #include "fp64def.h"
+#include "fp64stack.h"
 
-/* stack manipulation routines for B register set */
-FUNCTION __fp64_stack
+/* stack manipulation routines for A register set */
 
-/* __fp64_pushB() save B register set in stack
-	Does not rely on YL,YH being the frame pointer
-	Function must be called via rcall or call, cannot be a target of rjmp/jmp!
-
+/* __fp64_pushA() save A register set in stack
+	Does not rely on Y being the frame pointer.
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
 	Input:
-		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B will be saved on stack
+		none
+	Input:
+		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0  - A will be saved on stack
 	Return:
-		nothing
+		SREG							 - unchanged except H
 	Modifies:
-		nothing - also SREG is preserved
+		SREG.H, SP decrements by 8, no other regs change
  */
 
-ENTRY __fp64_pushB
-	sts __fp64_saver01, r0		; save r0 & r1
-	sts __fp64_saver01+1, r1
+ENTRY __fp64_pushA
+	XCALL _U(__fp64_swapAB)
+	seh
+	rjmp .L_pushB.H
 
-	pop r0						; get return address
-	pop r1
-#if PC_SIZE == 3
-	sts  __fp64_saver01+2, r0
-	pop r0
-#endif
-
-ENTRY __fp64_pushB_int
-	push rB7					; save B as it will be modified
-	push rB6
-	push rB5
-	push rB4
-	push rB3
-	push rB2
-	push rB1
-	push rB0
-
-	rjmp .L_ret
-
-
-/* __fp64_popB() restore B register set
-	Does not rely on YL,YH being the frame pointer
-	Function must be called via rcall or call, cannot be a target of rjmp/jmp!
-   Input:
-     none
-   Return:
-     rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B restored from stack, as originally pushed by __fp64_pushB
-	Modifies:
-	 nothing - also SREG is preserved
- */
-
-ENTRY   __fp64_popB
-	sts __fp64_saver01, r0	; save r0 & r1
-	sts __fp64_saver01+1, r1
-
-	pop r0				; get return address
-	pop r1
-#if PC_SIZE == 3
-	sts  __fp64_saver01+2, r0
-	pop r0
-#endif
-
-	pop rB0				; restore B
-	pop rB1
-	pop rB2
-	pop rB3
-	pop rB4
-	pop rB5
-	pop rB6
-	pop rB7
-
-ENTRY __fp64_L_ret
-.L_ret:					; restore return address, r0&r1 and return to caller
-#if PC_SIZE == 3
-	push r0
-	lds r0, __fp64_saver01+2
-#endif
-	push r1				; push return address back to stack
-	push r0
-
-	lds r1, __fp64_saver01+1	; restore r0 & r1
-	lds r0, __fp64_saver01
-	ret
-
-/* __fp64_popBret() restore B register set and return
-	Does not rely on YL,YH being the frame pointer
-	Function must jumped to via rjmp/jmp!
+/* __fp64_popA() restore A register set
+	Does not rely on Y being the frame pointer.
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
+	!!! Function call MUST NOT be followed by a RET instruction!
 	Input:
 		none
 	Return:
-		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B restored from stack, as originally pushed by __fp64_pushB
+		rA7.rA6.rA5.rA4.rA3.rA2.rA1.rA0  - A will be saved on stack
+		SREG							 - unchanged except H
 	Modifies:
-		nothing - also SREG is preserved
+		SREG.H, SP increments by 8, no other regs change
+ */
+
+ENTRY   __fp64_popA
+	XCALL _U(__fp64_swapAB)
+	seh
+	rjmp .L_popB.H
+
+
+/* stack manipulation routines for B register set */
+
+/* __fp64_pushB() save B register set in stack
+	Does not rely on YL,YH being the frame pointer
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
+	Input:
+		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B will be saved on stack
+	Return:
+		SREG							 - unchanged except H
+	Modifies:
+		SREG.H, SP decrements by 8, no other regs change
+ */
+
+ENTRY __fp64_pushB
+	clh
+.L_pushB.H:
+	.push_8	1, rB7,rB6,rB5,rB4,rB3,rB2,rB1,rB0
+
+/* __fp64_popBret() restore registers B and return
+	Does not rely on Y being the frame pointer.
+	!!! Function MUST be invoked via XJMP!
+	Input:
+		none
+	Return:
+		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B popped from stack
+		SREG							 - unchanged
+	Modifies:
+		SP increments by 8 + PC_SIZE, no other regs change
  */
 
 ENTRY   __fp64_popBret
@@ -133,10 +109,26 @@ ENTRY   __fp64_popBret
 	pop rB5
 	pop rB6
 	pop rB7
+.L_ret:
 	ret
-ENDFUNC
 
-NOINIT_SECTION
-OBJECT .global __fp64_saver01
-	.skip PC_SIZE
-ENDOBJ __fp64_saver01
+/* __fp64_popB() restore registers B from stack
+	Does not rely on Y being the frame pointer.
+	!!! Function MUST be called via XCALL and MUST NOT be XJMPed to!
+	!!! Function call MUST NOT be followed by a RET instruction!
+	!!! Use  XJMP _U(__fp64_popBret)  instead.
+	Input:
+		none
+	Return:
+		rB7.rB6.rB5.rB4.rB3.rB2.rB1.rB0  - B popped from stack
+		SREG							 - unchanged except H
+	Modifies:
+		SREG.H, SP increments by 8, no other regs change
+ */
+
+ENTRY __fp64_popB
+	clh
+.L_popB.H:
+	.pop_8	1, rB0,rB1,rB2,rB3,rB4,rB5,rB6,rB7, __fp64_popB.tail
+
+ENDFUNC

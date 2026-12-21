@@ -59,7 +59,7 @@ GCC_ENTRY __powidf2
 	brcc 0f						; C = 0: some number: do algorithm
 	brne .L_nan					; C = 1, Z = 0: NaN -> NaN
 
-0:	XCALL _U(__fp64_pushCB)
+0:	XCALL _U(__fp64_pushBC)
 	push YH
 	push YL
 
@@ -136,5 +136,5 @@ GCC_ENTRY __powidf2
 
 	pop YL						; epilogue
 	pop YH
-	XJMP _U(__fp64_popBCret)
+	XJMP _U(__fp64_popCBret)
 ENDFUNC

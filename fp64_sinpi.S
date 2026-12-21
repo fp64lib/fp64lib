@@ -69,7 +69,7 @@ ENTRY __fp64_sinpi_pse
 
 	pop r0						; do cos?
 
-	XCALL _U(__fp64_pushCB)
+	XCALL _U(__fp64_pushBC)
 	push YL
 	push YH
 
@@ -99,7 +99,7 @@ ENTRY __fp64_sinpi_pse
 
 	pop YH
 	pop YL
-	XCALL _U(__fp64_popBC)
+	XCALL _U(__fp64_popCB)
 	XJMP  _U(__fp64_rpretA)
 
 .L_nan:

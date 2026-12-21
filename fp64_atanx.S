@@ -88,7 +88,7 @@ ENTRY_DOUBLE atan atanl
 	XCALL _U(__fp64_splitA)
 	brcs .L_nf					; NaN or ±Inf
 
-	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
+	XCALL _U(__fp64_pushBC)		; save the used callee-saved regs
 	push YH
 	push YL
 
@@ -111,9 +111,9 @@ ENTRY_DOUBLE atan atanl
 
 	XCALL _U(__fp64_movBAx)		; B = A = |x|
 
-	XCALL _U(__fp64_pushA)		; save res = |x| or 1/|x|
-	push rAE1
-	push rAE0
+	XCALL _U(__fp64_pushB)		; save res = |x| or 1/|x|
+	push rBE1
+	push rBE0
 
 	XCALL _U(__fp64_mul_pse)	; x2 = x^2
 
@@ -161,7 +161,7 @@ ENTRY_DOUBLE atan atanl
 19:	bst YL, 0					; install result sign flags.0
 	pop YL						; restore all callee-saved regs
 	pop YH
-	XCALL _U(__fp64_popBC)		; restore register set
+	XCALL _U(__fp64_popCB)		; restore register set
 	XJMP _U(__fp64_rpretA)		; return res
 ENDFUNC
 

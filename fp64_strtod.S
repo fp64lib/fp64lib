@@ -142,7 +142,7 @@ ENTRY   fp64_strtod
 	rjmp .L_NaN
 
 .L_NaN2:
-	XCALL _U(__fp64_popBC)	; restore registers used by __fp64_10pown
+	XCALL _U(__fp64_popCB)	; restore registers used by __fp64_10pown
 
 	; incorrect string starting with "IN", return NaN
 .L_NaN:
@@ -172,7 +172,7 @@ ENTRY   fp64_strtod
 	clr rExp2H
 	ldi rExp2L, 3			; exp2 = 3 ( a digit 0-9 occupies bits 0-3
 
-	XCALL _U(__fp64_pushCB)	; save registers used by __fp64_10pown
+	XCALL _U(__fp64_pushBC)	; save registers used by __fp64_10pown
 
 	; skip any leading 0
 19:
@@ -475,7 +475,7 @@ ENTRY   fp64_strtod
 	X_movw rAE0, rExp2L
 
 .L_cleanup:
-	XCALL _U(__fp64_popBC)	; restore saved registers
+	XCALL _U(__fp64_popCB)	; restore saved registers
 
 .L_ret:	; everything is "normal" now
 	rcall .L_savePtr		; save last parsed position

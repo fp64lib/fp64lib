@@ -83,10 +83,10 @@ ENTRY __fp64_pow2_pse
 	push YH
 	push XL						; save quot
 	push XH
-	XCALL _U(__fp64_pushCB)
+	XCALL _U(__fp64_pushBC)
 	LPMX_INIT XL, .L_table_pow2
 	XCALL _U(__fp64_powser)		; packed result, overflow (C = 1) doesn't occur
-	XCALL _U(__fp64_popBC)
+	XCALL _U(__fp64_popCB)
 	XCALL _U(__fp64_rpretA)		; deflate
 	;; Scale A with 2^quot.
 	X_movw YL, r16				; preserve R16

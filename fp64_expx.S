@@ -54,10 +54,10 @@ ENTRY_DOUBLE exp expl
 	XCALL _U(__fp64_splitA)
 	brcs .L_nf					; A is not finite?
 
-	XCALL _U(__fp64_pushCB)     ; preserve registers
+	XCALL _U(__fp64_pushBC)     ; preserve registers
 	rcall .Ldb_1_o_ln2
 	XCALL _U(__fp64_mul_pse)	; e^x = 2^{x / ln2}
-	XCALL _U(__fp64_popBC)      ; restore registers
+	XCALL _U(__fp64_popCB)      ; restore registers
 	XJMP  _U(__fp64_pow2_pse)
 
 .Ldb_1_o_ln2:

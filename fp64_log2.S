@@ -82,7 +82,7 @@ ENTRY_DOUBLE log2 log2l
 	;; MiniMax polynomial with (x - 1) / (x + 1), so we
 	;; get exactly 0.
 
-	XCALL _U(__fp64_pushCB)		; save the used callee-saved regs
+	XCALL _U(__fp64_pushBC)		; save the used callee-saved regs
 
 	push rAE1					; save exponent of x
 	push rAE0
@@ -145,7 +145,7 @@ ENTRY_DOUBLE log2 log2l
 
 	XCALL _U(__fp64_add_pse)	; ld(x * 2^n) = ld(x) + n
 
-99:	XCALL _U(__fp64_popBC)		; restore the used callee-saved registers
+99:	XCALL _U(__fp64_popCB)		; restore the used callee-saved registers
 	XJMP _U(__fp64_rpretA)		; round, pack and return
 
 ;;; Return 2/ln2 * artanh(x)  for  |x| ≤ (sqrt2 - 1) / (sqrt2 + 1) ≈ 0.1715728.

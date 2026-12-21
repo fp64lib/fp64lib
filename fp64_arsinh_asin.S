@@ -87,7 +87,7 @@
 ENTRY __fp64_arsinh_asin
 	;; Flags passed in YL
 
-	XCALL _U(__fp64_pushCB)		; save the used callee-saved registers
+	XCALL _U(__fp64_pushBC)		; save the used callee-saved registers
 	push YH
 	push YL
 
@@ -99,9 +99,9 @@ ENTRY __fp64_arsinh_asin
 	;; mode = asin/h
 	;; * put factor x on the stack
 	;; * compute x2 = ±2 * x^2
-	XCALL _U(__fp64_pushA)		; save factor = x
-	push rAE1
-	push rAE0
+	XCALL _U(__fp64_pushB)		; save factor = x
+	push rBE1
+	push rBE0
 
 	XCALL _U(__fp64_mul_pse)	; x2 = x^2
 	adiw rAE0, 1				; x2 *= 2, won't overflow and works for 0
@@ -174,7 +174,7 @@ ENTRY __fp64_arsinh_asin
 
 	pop YL						; restore the used callee-saved registers
 	pop YH
-	XJMP _U(__fp64_popBCret)
+	XJMP _U(__fp64_popCBret)
 ENDFUNC
 
 PGMX_SECTION (fp64.arsinh_asin)
