@@ -163,6 +163,7 @@ ENTRY __fp64_ftoa_pse
 
 	XCALL _U(__fp64_pushBC) ; save registers used by 10pown
 	XCALL _U(__fp64_pushA)	; save registers used by 10pown
+	push r1					; push 0
 
 	push rExp2L				; save exponent of A
 	push rExp2H
@@ -182,14 +183,7 @@ ENTRY __fp64_ftoa_pse
 	adc rExp2H, rB7			; exponent2 += exponent2 of 10^(-exp10) in [0, 3]
 
 	; restore significand of A and expand it to 64 bit
-	clr rB0					; lowest 8 bits = 0
-	pop rB1					; get 56 bits of significand of A
-	pop rB2
-	pop rB3
-	pop rB4
-	pop rB5
-	pop rB6
-	pop rB7
+	XCALL _U(__fp64_popB)		; LSByte = 0 from "push r1" + get 56 bits of A
 	pop r0						; throw away rA7
 	XCALL _U(__fp64_mul64AB)	; C = significand * 10^-exp10
 	XCALL _U(__fp64_lshift64)	;
